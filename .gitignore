@@ -30,3 +30,9 @@ classes/
 
 # VS Code
 .vscode/
+
+# Claude Code
+CLAUDE.md
+
+# Project statement
+main.pdf
