@@ -1,0 +1,61 @@
+package sd.ui;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.util.ArrayList;
+import java.util.List;
+
+import sd.client.ClientLibrary;
+
+public class TextUI {
+
+    public static void main(String[] args) throws IOException {
+        String host = args.length > 0 ? args[0] : "localhost";
+        int port = args.length > 1 ? Integer.parseInt(args[1]) : 12345;
+
+        try (ClientLibrary client = new ClientLibrary(host, port)) {
+            BufferedReader stdin = new BufferedReader(new InputStreamReader(System.in));
+
+            while (true) {
+                System.out.println("\n1) Submeter lista de strings");
+                System.out.println("0) Sair");
+                System.out.print("> ");
+
+                String option = stdin.readLine();
+                if (option == null || option.trim().equals("0")) {
+                    break;
+                }
+
+                if (option.trim().equals("1")) {
+                    handleSubmit(stdin, client);
+                } else {
+                    System.out.println("Opcao invalida.");
+                }
+            }
+        }
+    }
+
+    private static void handleSubmit(BufferedReader stdin, ClientLibrary client) throws IOException {
+        System.out.println("Escreve as strings (uma por linha, linha vazia para enviar):");
+        List<String> input = new ArrayList<>();
+
+        while (true) {
+            String line = stdin.readLine();
+            if (line == null || line.isEmpty()) {
+                break;
+            }
+            input.add(line);
+        }
+
+        try {
+            List<String> reply = client.submit(input);
+            System.out.println("Resposta (" + reply.size() + " strings):");
+            for (String s : reply) {
+                System.out.println("<- " + s);
+            }
+        } catch (IOException e) {
+            System.out.println("Erro: " + e.getMessage());
+        }
+    }
+}
