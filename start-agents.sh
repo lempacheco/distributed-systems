@@ -12,16 +12,23 @@
 set -u
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
-JAR="$DIR/agent.jar"
+JAR="$DIR/agents/agent.jar"
 LOG_DIR="$DIR/logs"
 
 if [ ! -f "$JAR" ]; then
-    echo "error: agent.jar not found in $DIR (download it from eLearning)" >&2
+    echo "error: agent.jar not found in $DIR/agents (download it from eLearning)" >&2
     exit 1
 fi
 
 if ! command -v java >/dev/null 2>&1; then
     echo "error: java is not installed or not in PATH" >&2
+    exit 1
+fi
+
+# agent.jar was compiled with Java 25 (class file version 69)
+JAVA_MAJOR="$(java -version 2>&1 | sed -n 's/.*version "\([0-9]*\).*/\1/p' | head -1)"
+if [ -z "$JAVA_MAJOR" ] || [ "$JAVA_MAJOR" -lt 25 ]; then
+    echo "error: agent.jar needs Java 25 or newer, found: ${JAVA_MAJOR:-unknown}" >&2
     exit 1
 fi
 
