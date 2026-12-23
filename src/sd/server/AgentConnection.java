@@ -57,4 +57,10 @@ public class AgentConnection {
         }
     }
 
+    public void close() {
+        try {
+            socket.close();
+        } catch (IOException ignored) {}
+    }
+
 }

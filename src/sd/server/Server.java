@@ -17,7 +17,8 @@ public class Server {
         String agentHost = args[1]; 
         int agentPort = Integer.parseInt(args[2]); 
 
-        AgentConnection agent = new AgentConnection(agentHost, agentPort); 
+        AgentConnection agent = new AgentConnection(agentHost, agentPort);
+        AgentRegistry registry = new AgentRegistry();
 
         try (ServerSocket ss = new ServerSocket(port)) {
             System.out.println("Listening server on port " + port); 
@@ -27,7 +28,7 @@ public class Server {
                 try{
                     TaggedConnection conn = new TaggedConnection(socket);  // framed connection
                     ClientWriter writer = new ClientWriter(conn);
-                    ClientSession session = new ClientSession(conn, writer, agent);
+                    ClientSession session = new ClientSession(conn, writer, agent, registry);
 
                     new Thread(writer).start();
                     new Thread(session).start();
