@@ -16,6 +16,17 @@ public class AgentRegistry {
         this.lock = new ReentrantReadWriteLock();
     }
 
+    public boolean hasType(String type) {
+        lock.readLock().lock();
+        try {
+            ArrayList<Agent> list = this.tipoAgentes.get(type);
+            return list != null && !list.isEmpty();
+            
+        } finally {
+            lock.readLock().unlock();
+        }
+    }
+
     public int registAgent(String type, String host, int port, int N, ArrayList<AgentConnection> conns) {
         lock.writeLock().lock();
         try {

@@ -63,6 +63,7 @@ public class ClientSession implements Runnable{
             sendError(f.tag, "malformed SUBMETER request");
             return;
         }
+        if (!this.registry.hasType("A")) {sendError(f.tag, "No agents of that type"); return;}
         Job job = new Job("A", input, f.tag, writer); //"A" temp, until graphs are done
         this.scheduler.enqueueJob(job);
     }
