@@ -4,6 +4,7 @@ import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.List;
 import sd.common.Message;
 import sd.common.MessageType;
 import sd.common.TaggedConnection;
@@ -12,15 +13,15 @@ import sd.common.TaggedConnection.Frame;
 public class ClientSession implements Runnable{
     private final TaggedConnection conn; 
     private final ClientWriter writer; 
-    private final AgentConnection agent;
     private final AgentRegistry registry;
+    private final Scheduler scheduler;
 
 
-    public ClientSession(TaggedConnection conn, ClientWriter writer, AgentConnection agent, AgentRegistry registry) {
+    public ClientSession(TaggedConnection conn, ClientWriter writer, AgentRegistry registry, Scheduler scheduler) {
         this.conn = conn;
         this.writer = writer;
-        this.agent = agent;
         this.registry = registry;
+        this.scheduler = scheduler;
     }
 
     @Override
@@ -55,9 +56,15 @@ public class ClientSession implements Runnable{
     }
 
     private void handleSubmit(Frame f) {
-        SubmitTask task = new SubmitTask(f, writer, agent);   // 1. the work to do
-        Thread t = new Thread(task);                          // 2. create the thread
-        t.start();
+        List<String> input;
+        try {
+            input = Message.decodeStrings(f.data);
+        } catch (IOException e) {
+            sendError(f.tag, "malformed SUBMETER request");
+            return;
+        }
+        Job job = new Job("A", input, f.tag, writer); //"A" temp, until graphs are done
+        this.scheduler.enqueueJob(job);
     }
 
     private void handleNewAgent(Frame f) {
@@ -98,6 +105,9 @@ public class ClientSession implements Runnable{
         }
 
         int id = registry.registAgent(type, host, port, N, conns);
+        for (AgentConnection c : conns) {
+            new Thread(new AgentWorker(type, c, scheduler)).start();
+        }
         writer.enqueue(new Frame(f.tag, MessageType.OK.code, Message.encodeText(String.valueOf(id))));
     }
 
