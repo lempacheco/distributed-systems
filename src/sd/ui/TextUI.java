@@ -26,6 +26,7 @@ public class TextUI {
 
             while (true) {
                 System.out.println("\n1) Submeter lista de strings");
+                System.out.println("2) Adicionar agente (admin)");
                 System.out.println("0) Sair");
                 System.out.print("> ");
 
@@ -36,6 +37,8 @@ public class TextUI {
 
                 if (option.trim().equals("1")) {
                     handleSubmit(stdin, client);
+                } else if (option.trim().equals("2")) {
+                    handleAddAgent(stdin, client);
                 } else {
                     System.out.println("Opcao invalida.");
                 }
@@ -129,6 +132,38 @@ public class TextUI {
             for (String s : reply) {
                 System.out.println("<- " + s);
             }
+        } catch (IOException e) {
+            System.out.println("Erro: " + e.getMessage());
+        }
+    }
+
+    private static void handleAddAgent(BufferedReader stdin, ClientLibrary client) throws IOException {
+        System.out.print("Tipo: ");
+        String type = stdin.readLine();
+        System.out.print("Host: ");
+        String agentHost = stdin.readLine();
+        System.out.print("Porto: ");
+        String portText = stdin.readLine();
+        System.out.print("N (max. concorrentes): ");
+        String nText = stdin.readLine();
+
+        if (type == null || agentHost == null || portText == null || nText == null) {
+            return;
+        }
+
+        int agentPort;
+        int n;
+        try {
+            agentPort = Integer.parseInt(portText.trim());
+            n = Integer.parseInt(nText.trim());
+        } catch (NumberFormatException e) {
+            System.out.println("Erro: porto e N tem de ser numeros.");
+            return;
+        }
+
+        try {
+            int id = client.addAgent(type.trim(), agentHost.trim(), agentPort, n);
+            System.out.println("Agente registado com id " + id + ".");
         } catch (IOException e) {
             System.out.println("Erro: " + e.getMessage());
         }

@@ -2,6 +2,7 @@ package sd.client;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -93,6 +94,41 @@ public class ClientLibrary implements AutoCloseable {
                 case ERRO:
                     String reason = Message.decodeText(reply.data);
                     throw new IOException(reason);
+                default:
+                    throw new IOException("unexpected response: " + t);
+            }
+        } finally {
+            tagLock.unlock();
+        }
+    }
+
+    public int addAgent(String type, String agentHost, int agentPort, int n) throws IOException {
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bos);
+        out.writeUTF(type);
+        out.writeUTF(agentHost);
+        out.writeInt(agentPort);
+        out.writeInt(n);
+        out.flush();
+        byte[] payload = bos.toByteArray();
+
+        tagLock.lock();
+        try {
+            int tag = nextTag++;
+            conn.send(tag, MessageType.ADD_AGENTE.code, payload);
+
+            Frame reply = conn.receive();
+            MessageType t = MessageType.fromCode(reply.type);
+
+            if (t == null) {
+                throw new IOException("unknown message type: " + reply.type);
+            }
+
+            switch (t) {
+                case OK:
+                    return Integer.parseInt(Message.decodeText(reply.data));
+                case ERRO:
+                    throw new IOException(Message.decodeText(reply.data));
                 default:
                     throw new IOException("unexpected response: " + t);
             }
