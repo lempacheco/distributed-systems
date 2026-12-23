@@ -1,5 +1,7 @@
 package sd.client;
 
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.net.Socket;
@@ -14,46 +16,66 @@ import sd.common.TaggedConnection.Frame;
 public class ClientLibrary implements AutoCloseable {
 
     private int nextTag = 1;
-    private final Demultiplexer demux; 
+    private final Demultiplexer demux;
 
     private final ReentrantLock tagLock = new ReentrantLock();
 
     public ClientLibrary(String host, int port) throws IOException {
-        this(host, port, null); 
+        this(host, port, null);
     }
 
     public ClientLibrary(String host, int port, NotificationListener listener) throws IOException {
-        this.demux = new Demultiplexer(new TaggedConnection(new Socket(host, port)), listener); 
+        this.demux = new Demultiplexer(new TaggedConnection(new Socket(host, port)), listener);
         this.demux.start();
+    }
+
+    public void login(String name, String password) throws IOException {
+        request(MessageType.LOGIN, Message.encodeStrings(List.of(name, password)), MessageType.OK);
+    }
+
+    public void register(String name, String password, String institution) throws IOException {
+        request(MessageType.REGISTO, Message.encodeStrings(List.of(name, password, institution)), MessageType.OK);
     }
 
     /** Submits a task and waits for its result. Can be called by several threads at once. */
     public List<String> submit(List<String> input) throws IOException {
+        Frame reply = request(MessageType.SUBMETER, Message.encodeStrings(input), MessageType.RESULTADO);
+        return Message.decodeStrings(reply.data);
+    }
+
+    public int addAgent(String type, String agentHost, int agentPort, int n) throws IOException {
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bos);
+        out.writeUTF(type);
+        out.writeUTF(agentHost);
+        out.writeInt(agentPort);
+        out.writeInt(n);
+        out.flush();
+
+        Frame reply = request(MessageType.ADD_AGENTE, bos.toByteArray(), MessageType.OK);
+        return Integer.parseInt(Message.decodeText(reply.data));
+    }
+
+    /** Sends one request and waits, holding no lock, for the reply with the same tag. */
+    private Frame request(MessageType type, byte[] payload, MessageType expected) throws IOException {
         int tag = newTag();
-        byte[] payload = Message.encodeStrings(input);
+        demux.send(new Frame(tag, type.code, payload));
 
-        demux.send(new Frame(tag, MessageType.SUBMETER.code, payload));
-        Frame reply; 
+        Frame reply;
         try {
-            reply = demux.receive(tag); 
+            reply = demux.receive(tag);
         } catch (InterruptedException e) {
-            Thread.currentThread().interrupt(); 
-            throw new InterruptedIOException("interrupted while waiting for the reply"); 
-        } 
-
-        MessageType t = MessageType.fromCode(reply.type);
-        if (t == null) {
-            throw new IOException("unknown message type: " + reply.type);
+            Thread.currentThread().interrupt();
+            throw new InterruptedIOException("interrupted while waiting for the reply");
         }
 
-        switch (t) {
-            case RESULTADO:
-                return Message.decodeStrings(reply.data);
-            case ERRO:
-                throw new IOException(Message.decodeText(reply.data));
-            default:
-                throw new IOException("unexpected response: " + t);
+        if (reply.type == MessageType.ERRO.code) {
+            throw new IOException(Message.decodeText(reply.data));
         }
+        if (reply.type != expected.code) {
+            throw new IOException("unexpected response type: " + reply.type);
+        }
+        return reply;
     }
 
     private int newTag() {

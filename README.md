@@ -36,10 +36,10 @@ Usar três terminais, todos na raiz do projeto, por esta ordem:
 ./start-agents.sh A:9001:2
 ```
 
-**2. Servidor** (`<porto> <host do agente> <porto do agente>`)
+**2. Servidor** (`<porto> [<nome admin> <password admin> <instituição admin>]`, por omissão `admin admin SD`)
 
 ```bash
-java -cp out sd.server.Server 12345 localhost 9001
+java -cp out sd.server.Server 12345
 ```
 
 **3. Cliente** (`[host] [porto]`, por omissão `localhost 12345`)
@@ -48,7 +48,13 @@ java -cp out sd.server.Server 12345 localhost 9001
 java -cp out sd.ui.TextUI localhost 12345
 ```
 
-No cliente, escolher `1`, escrever uma string por linha e terminar com uma linha vazia. Com um agente do tipo `A`, a string `ola` devolve `ola->A`.
+No cliente:
+
+1. Fazer login como administrador (`admin` / `admin`).
+2. Escolher `2` e registar o agente: tipo `A`, host `localhost`, porto `9001`, N `2`.
+3. Escolher `1`, escrever uma string por linha e terminar com uma linha vazia. A string `ola` devolve `ola->A`.
+
+Os outros utilizadores registam-se no menu inicial e podem submeter depois de o administrador registar um agente do tipo `A`.
 
 Para terminar: `0` no cliente e `Ctrl+C` no servidor e no agente.
 
@@ -58,5 +64,7 @@ Para terminar: `0` no cliente e `Ctrl+C` no servidor e no agente.
 |---|---|
 | `agent.jar needs Java 25 or newer` | O Java ativo é antigo: mudar para o JDK 25. |
 | `UnsupportedClassVersionError` | Compilado com um Java mais recente do que o usado para executar: usar o mesmo nos dois. |
-| `Connection refused` | O agente (ao arrancar o servidor) ou o servidor (ao arrancar o cliente) ainda não está a correr. |
+| `Connection refused` | O servidor ainda não está a correr. |
+| `Cannot connect to agent at ...` | O agente não está a correr, ou o host/porto está errado. |
+| `No agents of that type` | Ainda não há agentes do tipo `A` registados: registar um como administrador. |
 | `Address already in use` | O porto está ocupado: fechar o processo anterior ou usar outro porto. |
