@@ -147,8 +147,9 @@ public class ClientSession implements Runnable{
             return;
         }
         if (!this.registry.hasType("A")) {sendError(f.tag, "No agents of that type"); return;}
-        Job job = new Job("A", input, f.tag, writer); //"A" temp, until graphs are done
-        this.scheduler.enqueueJob(job);
+        Stage stage = new Stage("A1", "A");
+        Task task = new Task(f.tag, writer, stage, this.scheduler);
+        task.start(stage, input);
     }
 
     private void handleNewAgent(Frame f) {

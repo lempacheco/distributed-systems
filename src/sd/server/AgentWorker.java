@@ -19,7 +19,7 @@ public class AgentWorker implements Runnable{
         try {
             while(true) {
                 Job j = this.scheduler.takeJob(this.type);
-                
+                j.updateStage();
                 List<String> output;
                 try {
                     output = this.connection.call(j.getInput());

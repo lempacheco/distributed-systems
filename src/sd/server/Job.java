@@ -3,25 +3,19 @@ package sd.server;
 import java.util.ArrayList;
 import java.util.List;
 
-import sd.common.Message;
-import sd.common.MessageType;
-import sd.common.TaggedConnection.Frame;
-
 public class Job {
-    private final String type;
+    private final Stage stage;
     private final List<String> input;
-    private final int tag;
-    private final ClientWriter client;
+    private final Task task;
 
-    public Job (String type, List<String> input, int tag, ClientWriter client) {
-        this.type = type;
+    public Job (Stage stage, List<String> input, Task task) {
+        this.stage = stage;
         this.input = input;
-        this.tag = tag;
-        this.client = client;
+        this.task = task;
     }
 
     public String getType() {
-        return this.type;
+        return this.stage.getType();
     }
 
     public List<String> getInput() {
@@ -29,10 +23,14 @@ public class Job {
     }
 
     public void success (List<String> output) {
-        this.client.enqueue(new Frame(this.tag, MessageType.RESULTADO.code, Message.encodeStrings(output)));
+        this.task.stageFinished(this.stage, output);
     }
 
     public void error (String err) {
-        this.client.enqueue(new Frame(this.tag, MessageType.ERRO.code, Message.encodeText(err)));
+        this.task.stageFailed(err);
+    }
+
+    public void updateStage() {
+        this.task.stageStarted(this.stage);
     }
 }
