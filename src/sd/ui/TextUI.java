@@ -17,6 +17,13 @@ public class TextUI {
         try (ClientLibrary client = new ClientLibrary(host, port)) {
             BufferedReader stdin = new BufferedReader(new InputStreamReader(System.in));
 
+            String username = authenticate(stdin, client);
+            if (username == null) {
+                return;
+            }
+
+            System.out.println("Sessao iniciada como " + username + ".");
+
             while (true) {
                 System.out.println("\n1) Submeter lista de strings");
                 System.out.println("2) Adicionar agente (admin)");
@@ -35,6 +42,74 @@ public class TextUI {
                 } else {
                     System.out.println("Opcao invalida.");
                 }
+            }
+        }
+    }
+
+    private static String authenticate(BufferedReader stdin, ClientLibrary client) throws IOException {
+        while (true) {
+            System.out.println("\n=== Autenticacao ===");
+            System.out.println("1) Login");
+            System.out.println("2) Registar");
+            System.out.println("0) Sair");
+            System.out.print("> ");
+
+            String option = stdin.readLine();
+            if (option == null || option.trim().equals("0")) {
+                return null;
+            }
+
+            option = option.trim();
+            if (option.equals("1")) {
+                System.out.print("Nome: ");
+                String name = stdin.readLine();
+                if (name == null) {
+                    return null;
+                }
+                System.out.print("Password: ");
+                String password = stdin.readLine();
+                if (password == null) {
+                    return null;
+                }
+
+                try {
+                    client.login(name.trim(), password);
+                    return name.trim();
+                } catch (IOException e) {
+                    System.out.println("Erro: " + e.getMessage());
+                }
+            } else if (option.equals("2")) {
+                System.out.print("Nome: ");
+                String name = stdin.readLine();
+                if (name == null) {
+                    return null;
+                }
+                System.out.print("Password: ");
+                String password = stdin.readLine();
+                if (password == null) {
+                    return null;
+                }
+                System.out.print("Instituicao: ");
+                String institution = stdin.readLine();
+                if (institution == null) {
+                    return null;
+                }
+
+                name = name.trim();
+                institution = institution.trim();
+                if (name.isEmpty() || password.isEmpty() || institution.isEmpty()) {
+                    System.out.println("Nome, password e instituicao sao obrigatorios.");
+                    continue;
+                }
+
+                try {
+                    client.register(name, password, institution);
+                    System.out.println("Registo efetuado. Faz login para continuar.");
+                } catch (IOException e) {
+                    System.out.println("Erro: " + e.getMessage());
+                }
+            } else {
+                System.out.println("Opcao invalida.");
             }
         }
     }

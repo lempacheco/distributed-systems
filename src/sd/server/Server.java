@@ -8,8 +8,11 @@ import sd.common.TaggedConnection;
 public class Server {
 
     public static void main(String[] args) throws IOException {
-        if (args.length < 1){
-            System.err.println("Usage: java sd.server.Server <port>"); 
+        if (args.length != 1 && args.length != 4) {
+            System.err.println(
+                "Usage: java sd.server.Server <port> " +
+                "[adminName adminPassword adminInstitution]"
+            );
             System.exit(1);
         }
 
@@ -17,6 +20,12 @@ public class Server {
 
         AgentRegistry registry = new AgentRegistry();
         Scheduler scheduler = new Scheduler();
+
+        String adminName = args.length == 4 ? args[1] : "admin";
+        String adminPassword = args.length == 4 ? args[2] : "admin";
+        String adminInstitution = args.length == 4 ? args[3] : "SD";
+
+        Accounts accounts = new Accounts(adminName, adminPassword, adminInstitution);
 
         try (ServerSocket ss = new ServerSocket(port)) {
             System.out.println("Listening server on port " + port); 
@@ -26,7 +35,7 @@ public class Server {
                 try{
                     TaggedConnection conn = new TaggedConnection(socket);  // framed connection
                     ClientWriter writer = new ClientWriter(conn);
-                    ClientSession session = new ClientSession(conn, writer, registry, scheduler);
+                    ClientSession session = new ClientSession(conn, writer, registry, scheduler, accounts);
 
                     new Thread(writer).start();
                     new Thread(session).start();

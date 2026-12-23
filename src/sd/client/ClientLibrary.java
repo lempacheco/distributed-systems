@@ -32,6 +32,48 @@ public class ClientLibrary implements AutoCloseable {
         this.conn = new TaggedConnection(socket);
     }
 
+    public void login(String name, String password) throws IOException {
+        tagLock.lock();
+        try {
+            authRequest(MessageType.LOGIN, List.of(name, password));
+        } finally {
+            tagLock.unlock();
+        }
+    }
+
+    public void register(String name, String password, String institution) throws IOException {
+        tagLock.lock();
+        try {
+            authRequest(MessageType.REGISTO, List.of(name, password, institution));
+        } finally {
+            tagLock.unlock();
+        }
+    }
+
+    /** Must be called with tagLock held. */
+    private void authRequest(MessageType type, List<String> data) throws IOException {
+        int tag = nextTag++;
+        byte[] payload = Message.encodeStrings(data);
+        conn.send(tag, type.code, payload);
+
+        Frame reply = conn.receive();
+        MessageType t = MessageType.fromCode(reply.type);
+
+        if (t == null) {
+            throw new IOException("unknown message type: " + reply.type);
+        }
+
+        switch (t) {
+            case OK:
+                return;
+            case ERRO:
+                String reason = Message.decodeText(reply.data);
+                throw new IOException(reason);
+            default:
+                throw new IOException("unexpected response: " + t);
+        }
+    }
+
     public List<String> submit(List<String> input) throws IOException {
         tagLock.lock();
         try {
