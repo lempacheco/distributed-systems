@@ -20,18 +20,21 @@ public class ClientSession implements Runnable{
     private final ClientWriter writer; 
     private final AgentRegistry registry;
     private final Scheduler scheduler;
+    private final TokenManager tokenManager;
     private final Accounts accounts;
     private final GraphValidator validator;
 
 
     private boolean authenticated = false;
     private String username;
+    private String institution;
 
-    public ClientSession(TaggedConnection conn, ClientWriter writer, AgentRegistry registry, Scheduler scheduler, Accounts accounts, GraphValidator validator) {
+    public ClientSession(TaggedConnection conn, ClientWriter writer, AgentRegistry registry, Scheduler scheduler, TokenManager tokenManager, Accounts accounts, GraphValidator validator) {
         this.conn = conn;
         this.writer = writer;
         this.registry = registry;
         this.scheduler = scheduler;
+        this.tokenManager = tokenManager;
         this.accounts = accounts;
         this.validator = validator;
     }
@@ -143,6 +146,7 @@ public class ClientSession implements Runnable{
 
         authenticated = true;
         username = name;
+        institution = accounts.getInstitutionOf(name);
         writer.enqueue(new Frame(f.tag, MessageType.OK.code, new byte[0]));
     }
 
@@ -176,7 +180,7 @@ public class ClientSession implements Runnable{
 
         Stage entry = stages.get(graph.getEntries().get(0));
         Stage exit = stages.get(graph.getExits().get(0));
-        Task task = new Task(f.tag, writer, exit, scheduler);
+        Task task = new Task(f.tag, writer, exit, username, institution, tokenManager);
         task.start(entry, input);
     }
 

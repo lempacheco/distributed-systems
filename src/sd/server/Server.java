@@ -30,9 +30,9 @@ public class Server {
         Scheduler scheduler = new Scheduler();
         TokenManager tokenManager = new TokenManager(T, LC, LI, scheduler);
 
-        String adminName = args.length == 4 ? args[1] : "admin";
-        String adminPassword = args.length == 4 ? args[2] : "admin";
-        String adminInstitution = args.length == 4 ? args[3] : "SD";
+        String adminName = args.length == 7 ? args[4] : "admin";
+        String adminPassword = args.length == 7 ? args[5] : "admin";
+        String adminInstitution = args.length == 7 ? args[6] : "SD";
 
         Accounts accounts = new Accounts(adminName, adminPassword, adminInstitution);
         GraphValidator validator = new GraphValidator(registry);

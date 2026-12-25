@@ -78,12 +78,12 @@ public class Accounts {
 	}
 
 	public String getInstitutionOf(String name) {
-	lockAccounts.readLock().lock();
-	try {
-		User user = users.get(name);
-		return user != null ? user.getInstitution() : null;
-	} finally {
-		lockAccounts.readLock().unlock();
+		lockAccounts.readLock().lock();
+		try {
+			User user = users.get(name);
+			return user != null ? user.getInstitution() : null;
+		} finally {
+			lockAccounts.readLock().unlock();
+		}
 	}
-}S
 }

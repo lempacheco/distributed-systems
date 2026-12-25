@@ -21,13 +21,16 @@ public class Task {
     private final String institution;
     private final TokenManager tokenManager;
 
-    public Task(int tag, ClientWriter writer, Stage stageOut, Scheduler scheduler) {
+    public Task(int tag, ClientWriter writer, Stage stageOut,
+                String username, String institution, TokenManager tokenManager) {
         this.tag = tag;
         this.writer = writer;
         this.stageOut = stageOut;
         this.outputs = new HashMap<>();
         this.lock = new ReentrantLock();
-        this.scheduler = scheduler;
+        this.username = username;
+        this.institution = institution;
+        this.tokenManager = tokenManager;
     }
 
     public void start(Stage stage, List<String> input) {
