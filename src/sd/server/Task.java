@@ -17,9 +17,11 @@ public class Task {
     private final Map<String, List<String>> outputs;
     private final ReentrantLock lock;
     private boolean failure;
-    private final Scheduler scheduler;
+    private final String username;
+    private final String institution;
+    private final TokenManager tokenManager;
 
-    public Task (int tag, ClientWriter writer, Stage stageOut, Scheduler scheduler) {
+    public Task(int tag, ClientWriter writer, Stage stageOut, Scheduler scheduler) {
         this.tag = tag;
         this.writer = writer;
         this.stageOut = stageOut;
@@ -29,18 +31,29 @@ public class Task {
     }
 
     public void start(Stage stage, List<String> input) {
-        stage.setState(StageState.PRONTA);
-        this.scheduler.enqueueJob(new Job(stage, input, this));
+        this.lock.lock();
+        try {
+            stage.setState(StageState.PRONTA);
+        } finally {
+            this.lock.unlock();
+        }
+        this.tokenManager.submit(new Job(stage, input, this));
     }
 
     public void stageFinished(Stage s, List<String> output) {
+        List<Job> readyJobs = new ArrayList<>();
+
         this.lock.lock();
         try {
-            if (this.failure) return;
-            this.outputs.put(s.getId(),output);
+            if (this.failure)
+                return;
+
+            this.outputs.put(s.getId(), output);
             s.setState(StageState.FEITA);
-            if(s == this.stageOut) {
-                this.writer.enqueue(new Frame(this.tag, MessageType.RESULTADO.code, Message.encodeStrings(output)));
+
+            if (s == this.stageOut) {
+                this.writer.enqueue(
+                        new Frame(this.tag, MessageType.RESULTADO.code, Message.encodeStrings(output)));
                 return;
             }
 
@@ -52,18 +65,23 @@ public class Task {
                     }
 
                     next.setState(StageState.PRONTA);
-                    this.scheduler.enqueueJob(new Job(next, nextInput, this));
+                    readyJobs.add(new Job(next, nextInput, this));
                 }
             }
         } finally {
             this.lock.unlock();
+        }
+
+        for (Job j : readyJobs) {
+            this.tokenManager.submit(j);
         }
     }
 
     public void stageFailed(String reason) {
         this.lock.lock();
         try {
-            if (this.failure) return;
+            if (this.failure)
+                return;
             else {
                 this.failure = true;
                 this.writer.enqueue(new Frame(this.tag, MessageType.ERRO.code, Message.encodeText(reason)));
@@ -77,6 +95,49 @@ public class Task {
         this.lock.lock();
         try {
             s.setState(StageState.CORRENDO);
+        } finally {
+            this.lock.unlock();
+        }
+    }
+
+    public String getUsername() {
+        return this.username;
+    }
+
+    public String getInstitution() {
+        return this.institution;
+    }
+
+    public boolean isFailed() {
+        this.lock.lock();
+        try {
+            return this.failure;
+        } finally {
+            this.lock.unlock();
+        }
+    }
+
+    public void stageBlocked(Stage s) {
+        this.lock.lock();
+        try {
+            if (this.failure)
+                return;
+            if (s.getState() == StageState.PRONTA) {
+                s.setState(StageState.BLOQUEADA);
+            }
+        } finally {
+            this.lock.unlock();
+        }
+    }
+
+    public void stageResumed(Stage s) {
+        this.lock.lock();
+        try {
+            if (this.failure)
+                return;
+            if (s.getState() == StageState.BLOQUEADA) {
+                s.setState(StageState.PRONTA);
+            }
         } finally {
             this.lock.unlock();
         }

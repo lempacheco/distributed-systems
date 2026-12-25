@@ -8,21 +8,17 @@ public class Accounts {
 
 	private final Map<String, User> users = new HashMap<>();
 	private final Map<String, Institution> institutions = new HashMap<>();
-	private final ReentrantReadWriteLock lockAccounts =
-		new ReentrantReadWriteLock();
+	private final ReentrantReadWriteLock lockAccounts = new ReentrantReadWriteLock();
 
 	public Accounts(String adminName, String adminPass, String adminInst) {
-		if (
-			adminName == null ||
-			adminName.isBlank() ||
-			adminPass == null ||
-			adminPass.isBlank() ||
-			adminInst == null ||
-			adminInst.isBlank()
-		) {
+		if (adminName == null ||
+				adminName.isBlank() ||
+				adminPass == null ||
+				adminPass.isBlank() ||
+				adminInst == null ||
+				adminInst.isBlank()) {
 			throw new IllegalArgumentException(
-				"admin name, password and institution must not be blank"
-			);
+					"admin name, password and institution must not be blank");
 		}
 
 		Institution adminInstitution = new Institution(adminInst);
@@ -32,20 +28,19 @@ public class Accounts {
 	}
 
 	public boolean register(String name, String password, String institution) {
-		if (
-			name == null ||
-			name.isBlank() ||
-			password == null ||
-			password.isBlank() ||
-			institution == null ||
-			institution.isBlank()
-		) {
+		if (name == null ||
+				name.isBlank() ||
+				password == null ||
+				password.isBlank() ||
+				institution == null ||
+				institution.isBlank()) {
 			return false;
 		}
 
 		lockAccounts.writeLock().lock();
 		try {
-			if (users.containsKey(name)) return false;
+			if (users.containsKey(name))
+				return false;
 
 			users.put(name, new User(name, password, institution, false));
 
@@ -81,4 +76,14 @@ public class Accounts {
 			lockAccounts.readLock().unlock();
 		}
 	}
+
+	public String getInstitutionOf(String name) {
+	lockAccounts.readLock().lock();
+	try {
+		User user = users.get(name);
+		return user != null ? user.getInstitution() : null;
+	} finally {
+		lockAccounts.readLock().unlock();
+	}
+}S
 }

@@ -5,10 +5,45 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.locks.ReentrantLock;
 
+import sd.common.Graph;
 import sd.client.ClientLibrary;
 
 public class TextUI {
+    private static int nextJobId = 1;
+    private static final ReentrantLock OUT_LOCK = new ReentrantLock();
+    private static volatile boolean exiting = false;
+
+    private static void println(String s) {
+        OUT_LOCK.lock();
+        try {
+            System.out.println(s);
+        } finally {
+            OUT_LOCK.unlock();
+        }
+    }
+
+    private static void print(String s) {
+        OUT_LOCK.lock();
+        try {
+            System.out.print(s);
+        } finally {
+            OUT_LOCK.unlock();
+        }
+    }
+
+    private static void printMenu() {
+        OUT_LOCK.lock();
+        try {
+            System.out.println("\n1) Submeter grafo (em segundo plano)");
+            System.out.println("2) Adicionar agente (admin)");
+            System.out.println("0) Sair");
+            System.out.print("> ");
+        } finally {
+            OUT_LOCK.unlock();
+        }
+    }
 
     public static void main(String[] args) throws IOException {
         String host = args.length > 0 ? args[0] : "localhost";
@@ -25,13 +60,11 @@ public class TextUI {
             System.out.println("Sessao iniciada como " + username + ".");
 
             while (true) {
-                System.out.println("\n1) Submeter lista de strings");
-                System.out.println("2) Adicionar agente (admin)");
-                System.out.println("0) Sair");
-                System.out.print("> ");
+                printMenu();
 
                 String option = stdin.readLine();
                 if (option == null || option.trim().equals("0")) {
+                    exiting = true;
                     break;
                 }
 
@@ -40,7 +73,7 @@ public class TextUI {
                 } else if (option.trim().equals("2")) {
                     handleAddAgent(stdin, client);
                 } else {
-                    System.out.println("Opcao invalida.");
+                    println("Opcao invalida.");
                 }
             }
         }
@@ -115,7 +148,17 @@ public class TextUI {
     }
 
     private static void handleSubmit(BufferedReader stdin, ClientLibrary client) throws IOException {
-        System.out.println("Escreve as strings (uma por linha, linha vazia para enviar):");
+        Graph graph = readGraph(stdin);
+        if (graph == null) {
+            return;
+        }
+
+        List<String> input = readInput(stdin);
+        submitInBackground(client, graph, input);
+    }
+
+    private static List<String> readInput(BufferedReader stdin) throws IOException {
+        println("Escreve as strings de entrada (uma por linha, linha vazia para enviar):");
         List<String> input = new ArrayList<>();
 
         while (true) {
@@ -126,25 +169,125 @@ public class TextUI {
             input.add(line);
         }
 
+        return input;
+    }
+
+    private static Graph readGraph(BufferedReader stdin) throws IOException {
+        OUT_LOCK.lock();
         try {
-            List<String> reply = client.submit(input);
-            System.out.println("Resposta (" + reply.size() + " strings):");
-            for (String s : reply) {
-                System.out.println("<- " + s);
-            }
-        } catch (IOException e) {
-            System.out.println("Erro: " + e.getMessage());
+            System.out.println("1) Exemplo do enunciado: A -> (B, C) -> A");
+            System.out.println("2) Construir grafo manualmente");
+            System.out.print("> ");
+        } finally {
+            OUT_LOCK.unlock();
+        }
+
+        String choice = stdin.readLine();
+        if (choice == null) {
+            return null;
+        }
+
+        choice = choice.trim();
+        if (choice.equals("1")) {
+            Graph g = new Graph();
+            g.addNode(1, "A");
+            g.addNode(2, "B");
+            g.addNode(3, "C");
+            g.addNode(4, "A");
+            g.addEdge(1, 2);
+            g.addEdge(1, 3);
+            g.addEdge(2, 4);
+            g.addEdge(3, 4);
+            return g;
+        } else if (choice.equals("2")) {
+            return readManualGraph(stdin);
+        } else {
+            println("Opcao invalida");
+            return null;
         }
     }
 
+    private static Graph readManualGraph(BufferedReader stdin) throws IOException {
+        Graph g = new Graph();
+
+        println("Etapas (<id> <tipo>, linha vazia para terminar):");
+        while (true) {
+            String line = stdin.readLine();
+            if (line == null || line.isBlank()) {
+                break;
+            }
+            String[] parts = line.trim().split("\\s+");
+            if (parts.length != 2) {
+                println("Formato esperado: <id> <tipo> (ex.: 1 A)");
+                continue;
+            }
+            try {
+                int id = Integer.parseInt(parts[0]);
+                g.addNode(id, parts[1]);
+            } catch (NumberFormatException e) {
+                println("Erro: o id tem de ser um numero inteiro.");
+            } catch (IllegalArgumentException e) {
+                println("Erro: " + e.getMessage());
+            }
+        }
+
+        println("Dependencias (<origem> <destino>, linha vazia para terminar):");
+        while (true) {
+            String line = stdin.readLine();
+            if (line == null || line.isBlank()) {
+                break;
+            }
+            String[] parts = line.trim().split("\\s+");
+            if (parts.length != 2) {
+                println("Formato esperado: <origem> <destino> (ex.: 1 2)");
+                continue;
+            }
+            try {
+                int from = Integer.parseInt(parts[0]);
+                int to = Integer.parseInt(parts[1]);
+                g.addEdge(from, to);
+            } catch (NumberFormatException e) {
+                println("Erro: origem e destino tem de ser numeros inteiros.");
+            } catch (IllegalArgumentException e) {
+                println("Erro: " + e.getMessage());
+            }
+        }
+
+        return g;
+    }
+
+    private static void submitInBackground(ClientLibrary client, Graph graph, List<String> input) {
+        int jobId = nextJobId++;
+        println("Tarefa #" + jobId + " submetida em segundo plano.");
+
+        new Thread(() -> {
+            try {
+                List<String> reply = client.submit(graph, input);
+                OUT_LOCK.lock();
+                try {
+                    System.out.println("\n[Tarefa #" + jobId + "] Resposta (" + reply.size() + " strings):");
+                    for (String s : reply) {
+                        System.out.println("<- " + s);
+                    }
+                } finally {
+                    OUT_LOCK.unlock();
+                }
+            } catch (IOException e) {
+                if (!exiting) {
+                    println("\n[Tarefa #" + jobId + "] Erro: " + e.getMessage());
+                }
+            }
+        }).start();
+    }
+
     private static void handleAddAgent(BufferedReader stdin, ClientLibrary client) throws IOException {
-        System.out.print("Tipo: ");
+        print("Tipo: ");
         String type = stdin.readLine();
-        System.out.print("Host: ");
+        print("Host: ");
         String agentHost = stdin.readLine();
-        System.out.print("Porto: ");
+        print("Porto: ");
         String portText = stdin.readLine();
-        System.out.print("N (max. concorrentes): ");
+        print("N (max. concorrentes): ");
         String nText = stdin.readLine();
 
         if (type == null || agentHost == null || portText == null || nText == null) {
@@ -157,15 +300,15 @@ public class TextUI {
             agentPort = Integer.parseInt(portText.trim());
             n = Integer.parseInt(nText.trim());
         } catch (NumberFormatException e) {
-            System.out.println("Erro: porto e N tem de ser numeros.");
+            println("Erro: porto e N tem de ser numeros.");
             return;
         }
 
         try {
             int id = client.addAgent(type.trim(), agentHost.trim(), agentPort, n);
-            System.out.println("Agente registado com id " + id + ".");
+            println("Agente registado com id " + id + ".");
         } catch (IOException e) {
-            System.out.println("Erro: " + e.getMessage());
+            println("Erro: " + e.getMessage());
         }
     }
 }

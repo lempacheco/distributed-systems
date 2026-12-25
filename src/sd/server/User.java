@@ -21,4 +21,8 @@ public final class User {
 	boolean isAdmin() {
 		return admin;
 	}
+
+	String getInstitution() {
+		return institution;
+	}
 }
