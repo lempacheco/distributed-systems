@@ -26,6 +26,7 @@ public class Server {
         String adminInstitution = args.length == 4 ? args[3] : "SD";
 
         Accounts accounts = new Accounts(adminName, adminPassword, adminInstitution);
+        GraphValidator validator = new GraphValidator(registry);
 
         try (ServerSocket ss = new ServerSocket(port)) {
             System.out.println("Listening server on port " + port); 
@@ -35,8 +36,8 @@ public class Server {
                 try{
                     TaggedConnection conn = new TaggedConnection(socket);  // framed connection
                     ClientWriter writer = new ClientWriter(conn);
-                    ClientSession session = new ClientSession(conn, writer, registry, scheduler, accounts);
-
+                    ClientSession session = new ClientSession(conn, writer, registry, scheduler, accounts, validator);
+                    
                     new Thread(writer).start();
                     new Thread(session).start();
 

@@ -3,8 +3,13 @@ package sd.server;
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
+
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+
+import sd.common.Graph;
 import sd.common.Message;
 import sd.common.MessageType;
 import sd.common.TaggedConnection;
@@ -16,16 +21,19 @@ public class ClientSession implements Runnable{
     private final AgentRegistry registry;
     private final Scheduler scheduler;
     private final Accounts accounts;
+    private final GraphValidator validator;
+
 
     private boolean authenticated = false;
     private String username;
 
-    public ClientSession(TaggedConnection conn, ClientWriter writer, AgentRegistry registry, Scheduler scheduler, Accounts accounts) {
+    public ClientSession(TaggedConnection conn, ClientWriter writer, AgentRegistry registry, Scheduler scheduler, Accounts accounts, GraphValidator validator) {
         this.conn = conn;
         this.writer = writer;
         this.registry = registry;
         this.scheduler = scheduler;
         this.accounts = accounts;
+        this.validator = validator;
     }
 
     @Override
@@ -139,17 +147,37 @@ public class ClientSession implements Runnable{
     }
 
     private void handleSubmit(Frame f) {
+        Graph graph;
         List<String> input;
+
         try {
-            input = Message.decodeStrings(f.data);
+            DataInputStream data = new DataInputStream(new ByteArrayInputStream(f.data)); 
+            graph = Graph.readFrom(data); 
+            input = Message.decodeStrings(data.readAllBytes());
+            validator.validate(graph); 
         } catch (IOException e) {
             sendError(f.tag, "malformed SUBMETER request");
             return;
+        } catch (IllegalArgumentException e) {
+            sendError(f.tag, "invalid graph: " + e.getMessage());
+            return;
         }
-        if (!this.registry.hasType("A")) {sendError(f.tag, "No agents of that type"); return;}
-        Stage stage = new Stage("A1", "A");
-        Task task = new Task(f.tag, writer, stage, this.scheduler);
-        task.start(stage, input);
+
+        Map<Integer, Stage> stages = new HashMap<>();
+        for(int id: graph.getNodes()) {
+            stages.put(id, new Stage(String.valueOf(id), graph.getType(id)));
+        }
+
+        for(int id: graph.getNodes()) {
+            Stage stage = stages.get(id); 
+            for(int next : graph.getSuccessors(id))
+                stage.addStage(stages.get(next)); 
+        }
+
+        Stage entry = stages.get(graph.getEntries().get(0));
+        Stage exit = stages.get(graph.getExits().get(0));
+        Task task = new Task(f.tag, writer, exit, scheduler);
+        task.start(entry, input);
     }
 
     private void handleNewAgent(Frame f) {

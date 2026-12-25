@@ -8,6 +8,7 @@ import java.net.Socket;
 import java.util.List;
 import java.util.concurrent.locks.ReentrantLock;
 
+import sd.common.Graph;
 import sd.common.Message;
 import sd.common.MessageType;
 import sd.common.TaggedConnection;
@@ -37,10 +38,21 @@ public class ClientLibrary implements AutoCloseable {
         request(MessageType.REGISTO, Message.encodeStrings(List.of(name, password, institution)), MessageType.OK);
     }
 
-    /** Submits a task and waits for its result. Can be called by several threads at once. */
-    public List<String> submit(List<String> input) throws IOException {
-        Frame reply = request(MessageType.SUBMETER, Message.encodeStrings(input), MessageType.RESULTADO);
+    public List<String> submit(Graph graph, List<String> input) throws IOException {
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bos);
+        graph.writeTo(out);
+        out.write(Message.encodeStrings(input));
+        out.flush();
+
+        Frame reply = request(MessageType.SUBMETER, bos.toByteArray(), MessageType.RESULTADO);
         return Message.decodeStrings(reply.data);
+    }
+
+    public List<String> submit(List<String> input) throws IOException {
+        Graph graph = new Graph();
+        graph.addNode(1, "A");
+        return submit(graph, input);
     }
 
     public int addAgent(String type, String agentHost, int agentPort, int n) throws IOException {
