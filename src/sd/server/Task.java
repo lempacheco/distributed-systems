@@ -5,7 +5,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.locks.ReentrantLock;
-
 import sd.common.Message;
 import sd.common.MessageType;
 import sd.common.TaggedConnection.Frame;
@@ -20,6 +19,7 @@ public class Task {
     private final String username;
     private final String institution;
     private final TokenManager tokenManager;
+    private int blockedStages = 0;
 
     public Task(int tag, ClientWriter writer, Stage stageOut,
                 String username, String institution, TokenManager tokenManager) {
@@ -127,6 +127,7 @@ public class Task {
                 return;
             if (s.getState() == StageState.PRONTA) {
                 s.setState(StageState.BLOQUEADA);
+                if(++this.blockedStages == 1) this.writer.enqueue(new Frame(this.tag, MessageType.NOTIF_BLOQUEADA.code, Message.encodeText("tokens")));
             }
         } finally {
             this.lock.unlock();
@@ -140,6 +141,7 @@ public class Task {
                 return;
             if (s.getState() == StageState.BLOQUEADA) {
                 s.setState(StageState.PRONTA);
+                if(--this.blockedStages == 0) this.writer.enqueue(new Frame(this.tag, MessageType.NOTIF_RETOMADA.code,new byte[0]));
             }
         } finally {
             this.lock.unlock();

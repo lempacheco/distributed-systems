@@ -3,12 +3,10 @@ package sd.server;
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
 import sd.common.Graph;
 import sd.common.Message;
 import sd.common.MessageType;
@@ -78,6 +76,9 @@ public class ClientSession implements Runnable{
                         break;
                     case ADD_AGENTE:
                         handleNewAgent(f);
+                        break;
+                    case NOVA_JANELA:
+                        handleNewWindow(f);
                         break;
                     default:
                         sendError(f.tag, "not implemented");
@@ -230,6 +231,28 @@ public class ClientSession implements Runnable{
 
     private void sendError(int tag, String reason) {
         writer.enqueue(new Frame(tag, MessageType.ERRO.code, Message.encodeText(reason)));
+    }
+
+    private void handleNewWindow(Frame f) {
+        DataInputStream data;
+        ByteArrayInputStream byteData = new ByteArrayInputStream(f.data);
+        data = new DataInputStream(byteData);
+
+        boolean isInstitution;
+        String name;
+
+        try {
+            isInstitution = data.readBoolean();
+            name = data.readUTF();
+        } catch (IOException e) {
+            sendError(f.tag, "malformed NOVA_JANELA request");
+            return;
+        }
+
+        if (name.isBlank()) {sendError(f.tag, "Name is blank"); return;}
+        if (isInstitution) this.tokenManager.resetInstitution(name);
+        else this.tokenManager.resetUser(name);
+        this.writer.enqueue(new Frame(f.tag, MessageType.OK.code, new byte[0]));
     }
 
 }

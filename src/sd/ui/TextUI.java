@@ -6,9 +6,9 @@ import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.locks.ReentrantLock;
-
-import sd.common.Graph;
 import sd.client.ClientLibrary;
+import sd.client.NotificationListener;
+import sd.common.Graph;
 
 public class TextUI {
     private static int nextJobId = 1;
@@ -38,6 +38,7 @@ public class TextUI {
         try {
             System.out.println("\n1) Submeter grafo (em segundo plano)");
             System.out.println("2) Adicionar agente (admin)");
+            System.out.println("3) Adicionar janela (admin)");
             System.out.println("0) Sair");
             System.out.print("> ");
         } finally {
@@ -48,8 +49,19 @@ public class TextUI {
     public static void main(String[] args) throws IOException {
         String host = args.length > 0 ? args[0] : "localhost";
         int port = args.length > 1 ? Integer.parseInt(args[1]) : 12345;
+        NotificationListener listener = new NotificationListener() {
+            @Override
+            public void onTaskBlocked(int tag) {
+                println("[AVISO] Pedido " + tag + " bloqueado (sem tokens)");
+            }
 
-        try (ClientLibrary client = new ClientLibrary(host, port)) {
+            @Override
+            public void onTaskResumed(int tag) {
+                println("[AVISO] Pedido " + tag + " retomado");
+            }
+        };
+
+        try (ClientLibrary client = new ClientLibrary(host, port, listener)) {
             BufferedReader stdin = new BufferedReader(new InputStreamReader(System.in));
 
             String username = authenticate(stdin, client);
@@ -72,6 +84,8 @@ public class TextUI {
                     handleSubmit(stdin, client);
                 } else if (option.trim().equals("2")) {
                     handleAddAgent(stdin, client);
+                } else if (option.trim().equals("3")){
+                    handleNewWindow(stdin, client);
                 } else {
                     println("Opcao invalida.");
                 }
@@ -307,6 +321,30 @@ public class TextUI {
         try {
             int id = client.addAgent(type.trim(), agentHost.trim(), agentPort, n);
             println("Agente registado com id " + id + ".");
+        } catch (IOException e) {
+            println("Erro: " + e.getMessage());
+        }
+    }
+
+    private static void handleNewWindow (BufferedReader stdin, ClientLibrary client) throws IOException {
+        print("Instituicao: (0=cliente,1=instituicao)");
+        String isInstitutionStr = stdin.readLine();
+        print("Nome: ");
+        String nome = stdin.readLine();
+
+        if (isInstitutionStr == null || nome == null) return;
+
+        boolean isInstitution;
+        if (isInstitutionStr.trim().equals("1")) isInstitution = true;
+        else if (isInstitutionStr.trim().equals("0")) isInstitution = false;
+        else {
+            println("Erro: instituicao tem de ser 0 ou 1");
+            return;
+        }
+
+        try {
+            client.newWindow(isInstitution, nome.trim());
+            println("Janela registada: {Instituicao:"+isInstitution+",Nome:\""+nome+"\"}");
         } catch (IOException e) {
             println("Erro: " + e.getMessage());
         }
