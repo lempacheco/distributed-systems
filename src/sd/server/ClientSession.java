@@ -79,6 +79,9 @@ public class ClientSession implements Runnable{
                     case ADD_AGENTE:
                         handleNewAgent(f);
                         break;
+                    case REMOVER_AGENTE:
+                        handleRemoveAgent(f);
+                        break;
                     default:
                         sendError(f.tag, "not implemented");
                         break;
@@ -222,10 +225,41 @@ public class ClientSession implements Runnable{
         }
 
         int id = registry.registAgent(type, host, port, N, conns);
+        Agent agent = registry.getAgent(id);
         for (AgentConnection c : conns) {
-            new Thread(new AgentWorker(type, c, scheduler)).start();
+            new Thread(new AgentWorker(agent, c, scheduler)).start();
         }
         writer.enqueue(new Frame(f.tag, MessageType.OK.code, Message.encodeText(String.valueOf(id))));
+    }
+
+    private void handleRemoveAgent(Frame f) {
+        DataInputStream data = new DataInputStream(new ByteArrayInputStream(f.data));
+        int id;
+        try {
+            id = data.readInt();
+        } catch (IOException e) {
+            sendError(f.tag, "malformed REMOVER_AGENTE request");
+            return;
+        }
+
+        Agent agent = registry.getAgent(id);
+        if (agent == null) {
+            sendError(f.tag, "agent " + id + " not found");
+            return;
+        }
+
+        if (!scheduler.markRemoving(agent)) {
+            sendError(f.tag, "agent " + id + " is already being removed");
+            return;
+        }
+
+        agent.finishRemoval();
+
+        if (!registry.removeAgent(id)) {
+            sendError(f.tag, "agent " + id + " could not be removed");
+            return;
+        }
+        writer.enqueue(new Frame(f.tag, MessageType.OK.code, new byte[0]));
     }
 
     private void sendError(int tag, String reason) {

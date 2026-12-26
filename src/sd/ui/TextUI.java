@@ -38,6 +38,7 @@ public class TextUI {
         try {
             System.out.println("\n1) Submeter grafo (em segundo plano)");
             System.out.println("2) Adicionar agente (admin)");
+            System.out.println("3) Remover agente (admin)");
             System.out.println("0) Sair");
             System.out.print("> ");
         } finally {
@@ -72,6 +73,8 @@ public class TextUI {
                     handleSubmit(stdin, client);
                 } else if (option.trim().equals("2")) {
                     handleAddAgent(stdin, client);
+                } else if (option.trim().equals("3")) {
+                    handleRemoveAgent(stdin, client);
                 } else {
                     println("Opcao invalida.");
                 }
@@ -307,6 +310,29 @@ public class TextUI {
         try {
             int id = client.addAgent(type.trim(), agentHost.trim(), agentPort, n);
             println("Agente registado com id " + id + ".");
+        } catch (IOException e) {
+            println("Erro: " + e.getMessage());
+        }
+    }
+
+    private static void handleRemoveAgent(BufferedReader stdin, ClientLibrary client) throws IOException {
+        print("Id do agente: ");
+        String idText = stdin.readLine();
+        if (idText == null) {
+            return;
+        }
+
+        int id;
+        try {
+            id = Integer.parseInt(idText.trim());
+        } catch (NumberFormatException e) {
+            println("Erro: o id tem de ser um numero inteiro.");
+            return;
+        }
+
+        try {
+            client.removeAgent(id);
+            println("Agente " + id + " removido.");
         } catch (IOException e) {
             println("Erro: " + e.getMessage());
         }

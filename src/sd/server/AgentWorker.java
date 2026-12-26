@@ -4,12 +4,12 @@ import java.io.IOException;
 import java.util.List;
 
 public class AgentWorker implements Runnable{
-    private final String type;
+    private final Agent agent;
     private final AgentConnection connection;
     private final Scheduler scheduler;
 
-    public AgentWorker (String type, AgentConnection connection, Scheduler scheduler) {
-        this.type = type;
+    public AgentWorker (Agent agent, AgentConnection connection, Scheduler scheduler) {
+        this.agent = agent;
         this.connection = connection;
         this.scheduler = scheduler;
     }
@@ -18,16 +18,23 @@ public class AgentWorker implements Runnable{
     public void run() {
         try {
             while(true) {
-                Job j = this.scheduler.takeJob(this.type);
-                j.updateStage();
-                List<String> output;
-                try {
-                    output = this.connection.call(j.getInput());
-                } catch (IOException e) {
-                    j.error("Call unsuccessful");
+                Job j = this.scheduler.takeJob(this.agent);
+                if (j == null) {
                     return;
-                }   
-                j.success(output);
+                }
+                try {
+                    j.updateStage();
+                    List<String> output;
+                    try {
+                        output = this.connection.call(j.getInput());
+                    } catch (IOException e) {
+                        j.error("Call unsuccessful");
+                        return;
+                    }
+                    j.success(output);
+                } finally {
+                    this.agent.rpcFinished();
+                }
             }
         } catch (InterruptedException e) {
         } finally {

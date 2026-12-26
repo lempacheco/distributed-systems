@@ -68,6 +68,15 @@ public class ClientLibrary implements AutoCloseable {
         return Integer.parseInt(Message.decodeText(reply.data));
     }
 
+    public void removeAgent(int id) throws IOException {
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bos);
+        out.writeInt(id);
+        out.flush();
+
+        request(MessageType.REMOVER_AGENTE, bos.toByteArray(), MessageType.OK);
+    }
+
     /** Sends one request and waits, holding no lock, for the reply with the same tag. */
     private Frame request(MessageType type, byte[] payload, MessageType expected) throws IOException {
         int tag = newTag();

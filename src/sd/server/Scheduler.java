@@ -34,7 +34,9 @@ public class Scheduler {
         }
     }
 
-    public Job takeJob (String type) throws InterruptedException {
+    public Job takeJob (Agent agent) throws InterruptedException {
+        String type = agent.getType();
+
         this.lock.lock();
         try {
             ArrayDeque<Job> arrayDeque = this.queue.get(type);
@@ -45,11 +47,33 @@ public class Scheduler {
             }
 
             Condition c = this.condition.get(type);
-            while (arrayDeque.isEmpty()) {
+            while (agent.getState() == AgentState.ACTIVE && arrayDeque.isEmpty()) {
                 c.await();
             }
 
-            return arrayDeque.poll();
+            if (agent.getState() != AgentState.ACTIVE) {
+                return null;
+            }
+
+            Job job = arrayDeque.poll();
+            agent.rpcStarted();
+            return job;
+        } finally {
+            this.lock.unlock();
+        }
+    }
+
+    public boolean markRemoving(Agent agent) {
+        this.lock.lock();
+        try {
+            if (!agent.beginRemoval()) {
+                return false;
+            }
+            Condition c = this.condition.get(agent.getType());
+            if (c != null) {
+                c.signalAll();
+            }
+            return true;
         } finally {
             this.lock.unlock();
         }

@@ -20,8 +20,15 @@ public class AgentRegistry {
         lock.readLock().lock();
         try {
             ArrayList<Agent> list = this.tipoAgentes.get(type);
-            return list != null && !list.isEmpty();
-            
+            if (list == null) {
+                return false;
+            }
+            for (Agent agent : list) {
+                if (agent.getState() == AgentState.ACTIVE) {
+                    return true;
+                }
+            }
+            return false;
         } finally {
             lock.readLock().unlock();
         }
@@ -43,6 +50,36 @@ public class AgentRegistry {
             list.add(agent);
 
             return id;
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
+    public Agent getAgent(int id) {
+        lock.readLock().lock();
+        try {
+            return agentes.get(id);
+        } finally {
+            lock.readLock().unlock();
+        }
+    }
+
+    public boolean removeAgent(int id) {
+        lock.writeLock().lock();
+        try {
+            Agent agent = agentes.remove(id);
+            if (agent == null) {
+                return false;
+            }
+
+            ArrayList<Agent> list = tipoAgentes.get(agent.getType());
+            if (list != null) {
+                list.remove(agent);
+                if (list.isEmpty()) {
+                    tipoAgentes.remove(agent.getType());
+                }
+            }
+            return true;
         } finally {
             lock.writeLock().unlock();
         }
