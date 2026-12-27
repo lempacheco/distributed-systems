@@ -1,24 +1,37 @@
 package sd.server;
 
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.locks.ReentrantLock;
 
 public class TokenManager {
 
-    private final int cost;      
-    private final int limitUser;  
-    private final int limitInst;  
+    /** Consumption of one client or one institution in its current window. */
+    private static class Account {
+        final int limit;
+        final ReentrantLock lock = new ReentrantLock();
+        int used = 0;
+        final Queue<Job> blocked = new ArrayDeque<>(); // stages waiting for this account's next window
+
+        Account(int limit) {
+            this.limit = limit;
+        }
+
+        boolean hasRoom(int cost) {
+            return limit - used >= cost;
+        }
+    }
+
+    private final int cost;       // T
+    private final int limitUser;  // LC
+    private final int limitInst;  // LI
     private final Scheduler scheduler;
 
-    private final ReentrantLock lock = new ReentrantLock();
-    private final Map<String, Integer> userUsed = new HashMap<>();
-    private final Map<String, Integer> instUsed = new HashMap<>();
-    private final Queue<Job> blocked = new ArrayDeque<>();
+    private final ReentrantLock accountsLock = new ReentrantLock(); // protects the two maps only
+    private final Map<String, Account> users = new HashMap<>();
+    private final Map<String, Account> institutions = new HashMap<>();
 
     public TokenManager(int cost, int limitUser, int limitInst, Scheduler scheduler) {
         if (cost <= 0) {
@@ -36,112 +49,123 @@ public class TokenManager {
         this.scheduler = scheduler;
     }
 
+    /** Sends the stage to the scheduler, or keeps it blocked if a limit would be exceeded. */
     public void submit(Job job) {
-        boolean dispatch;
-        lock.lock();
+        if (job.isCancelled()) {
+            return;
+        }
+        if (admit(job)) {
+            job.resumed(); // no effect unless the stage was blocked before
+            scheduler.enqueueJob(job);
+        }
+    }
+
+    /** Checks and consumes both limits in one critical section, or queues the job where it is blocked. */
+    private boolean admit(Job job) {
+        Account user = getOrCreate(users, job.getUsername(), limitUser);
+        Account inst = getOrCreate(institutions, job.getInstitution(), limitInst);
+
+        user.lock.lock();
         try {
-            if (job.isCancelled()) {
-                return;
-            }
+            inst.lock.lock();
+            try {
+                if (user.hasRoom(cost) && inst.hasRoom(cost)) {
+                    user.used += cost;
+                    inst.used += cost;
+                    return true;
+                }
 
-            String user = job.getUsername();
-            String inst = job.getInstitution();
-            int u = userUsed.getOrDefault(user, 0);
-            int i = instUsed.getOrDefault(inst, 0);
-
-            if (u + cost <= limitUser && i + cost <= limitInst) {
-                userUsed.put(user, u + cost);
-                instUsed.put(inst, i + cost);
-                dispatch = true;
-            } else {
-                blocked.add(job);
-                dispatch = false;
+                Account full = user.hasRoom(cost) ? inst : user;
+                full.blocked.add(job);
+                // still inside the locks: a new window cannot resume the job before it is marked
+                job.blocked();
+                return false;
+            } finally {
+                inst.lock.unlock();
             }
         } finally {
-            lock.unlock();
-        }
-
-        if (dispatch) {
-            scheduler.enqueueJob(job);
-        } else {
-            job.blocked();
+            user.lock.unlock();
         }
     }
 
     public void resetUser(String username) {
-        List<Job> toDispatch;
-        lock.lock();
-        try {
-            userUsed.put(username, 0);
-            toDispatch = drainEligible();
-        } finally {
-            lock.unlock();
-        }
-        dispatchAll(toDispatch);
+        openWindow(find(users, username));
     }
 
     public void resetInstitution(String institution) {
-        List<Job> toDispatch;
-        lock.lock();
+        openWindow(find(institutions, institution));
+    }
+
+    private void openWindow(Account account) {
+        if (account == null) {
+            return; // nothing consumed yet
+        }
+
+        account.lock.lock();
         try {
-            instUsed.put(institution, 0);
-            toDispatch = drainEligible();
+            account.used = 0;
         } finally {
-            lock.unlock();
+            account.lock.unlock();
         }
-        dispatchAll(toDispatch);
+c
+        Job job = nextToRetry(account);
+        while (job != null) {
+            submit(job);
+            job = nextToRetry(account);
+        }
     }
 
-    private List<Job> drainEligible() {
-        List<Job> ready = new ArrayList<>();
-        int remaining = blocked.size();
-
-        for (int k = 0; k < remaining; k++) {
-            Job job = blocked.poll();
-            if (job.isCancelled()) {
-                continue;
-            }
-
-            String user = job.getUsername();
-            String inst = job.getInstitution();
-            int u = userUsed.getOrDefault(user, 0);
-            int i = instUsed.getOrDefault(inst, 0);
-
-            if (u + cost <= limitUser && i + cost <= limitInst) {
-                userUsed.put(user, u + cost);
-                instUsed.put(inst, i + cost);
-                ready.add(job);
-            } else {
-                blocked.add(job);
-            }
+    /** Removes the oldest blocked job, or returns null if there is none or the account is full. */
+    private Job nextToRetry(Account account) {
+        account.lock.lock();
+        try {
+            return account.hasRoom(cost) ? account.blocked.poll() : null;
+        } finally {
+            account.lock.unlock();
         }
-
-        return ready;
     }
 
-    private void dispatchAll(List<Job> ready) {
-        for (Job job : ready) {
-            job.resumed();
-            scheduler.enqueueJob(job);
+    private Account getOrCreate(Map<String, Account> accounts, String name, int limit) {
+        accountsLock.lock();
+        try {
+            Account account = accounts.get(name);
+            if (account == null) {
+                account = new Account(limit);
+                accounts.put(name, account);
+            }
+            return account;
+        } finally {
+            accountsLock.unlock();
+        }
+    }
+
+    private Account find(Map<String, Account> accounts, String name) {
+        accountsLock.lock();
+        try {
+            return accounts.get(name);
+        } finally {
+            accountsLock.unlock();
+        }
+    }
+
+    private int usageOf(Account account) {
+        if (account == null) {
+            return 0;
+        }
+        account.lock.lock();
+        try {
+            return account.used;
+        } finally {
+            account.lock.unlock();
         }
     }
 
     public int getUserUsage(String username) {
-        lock.lock();
-        try {
-            return userUsed.getOrDefault(username, 0);
-        } finally {
-            lock.unlock();
-        }
+        return usageOf(find(users, username));
     }
 
     public int getInstitutionUsage(String institution) {
-        lock.lock();
-        try {
-            return instUsed.getOrDefault(institution, 0);
-        } finally {
-            lock.unlock();
-        }
+        return usageOf(find(institutions, institution));
     }
 
     public int getCost() {
