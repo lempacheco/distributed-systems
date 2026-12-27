@@ -107,7 +107,7 @@ public class TokenManager {
         } finally {
             account.lock.unlock();
         }
-c
+
         Job job = nextToRetry(account);
         while (job != null) {
             submit(job);

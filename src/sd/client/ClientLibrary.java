@@ -7,7 +7,6 @@ import java.io.InterruptedIOException;
 import java.net.Socket;
 import java.util.List;
 import java.util.concurrent.locks.ReentrantLock;
-
 import sd.common.Graph;
 import sd.common.Message;
 import sd.common.MessageType;
@@ -75,6 +74,16 @@ public class ClientLibrary implements AutoCloseable {
         out.flush();
 
         request(MessageType.REMOVER_AGENTE, bos.toByteArray(), MessageType.OK);
+    }
+
+    public void newWindow (boolean isInstitution, String name) throws IOException {
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bos);
+        out.writeBoolean(isInstitution);
+        out.writeUTF(name);
+        out.flush();
+
+        request(MessageType.NOVA_JANELA, bos.toByteArray(), MessageType.OK);
     }
 
     /** Sends one request and waits, holding no lock, for the reply with the same tag. */
