@@ -8,7 +8,9 @@ import java.util.List;
 import java.util.concurrent.locks.ReentrantLock;
 import sd.client.ClientLibrary;
 import sd.client.NotificationListener;
+import sd.common.ClientStatus;
 import sd.common.Graph;
+import sd.common.SystemStatus;
 
 public class TextUI {
     private static int nextJobId = 1;
@@ -40,6 +42,8 @@ public class TextUI {
             System.out.println("2) Adicionar agente (admin)");
             System.out.println("3) Remover agente (admin)");
             System.out.println("4) Nova janela de tokens (admin)");
+            System.out.println("5) Consultar o meu estado");
+            System.out.println("6) Estado do sistema (admin)");
             System.out.println("0) Sair");
             System.out.print("> ");
         } finally {
@@ -89,6 +93,10 @@ public class TextUI {
                     handleRemoveAgent(stdin, client);
                 } else if (option.trim().equals("4")) {
                     handleNewWindow(stdin, client);
+                } else if (option.trim().equals("5")) {
+                    handleStatus(client);
+                } else if (option.trim().equals("6")) {
+                    handleSystemStatus(client);
                 } else {
                     println("Opcao invalida.");
                 }
@@ -336,7 +344,7 @@ public class TextUI {
             return;
         }
 
-        int id;
+        final int id;
         try {
             id = Integer.parseInt(idText.trim());
         } catch (NumberFormatException e) {
@@ -344,9 +352,43 @@ public class TextUI {
             return;
         }
 
+        println("Remocao do agente " + id + " pedida.");
+        new Thread(() -> {
+            try {
+                client.removeAgent(id);
+                println("Agente " + id + " removido.");
+            } catch (IOException e) {
+                if (!exiting) {
+                    println("Erro: " + e.getMessage());
+                }
+            }
+        }).start();
+    }
+
+    private static void handleStatus(ClientLibrary client) {
         try {
-            client.removeAgent(id);
-            println("Agente " + id + " removido.");
+            ClientStatus s = client.getStatus();
+            println("Tokens: cliente " + s.userUsed + "/" + s.userLimit
+                    + ", instituicao " + s.instUsed + "/" + s.instLimit);
+            println("Tarefas em curso: " + s.tasks.size());
+            for (ClientStatus.TaskInfo t : s.tasks) {
+                println("  Pedido " + t.tag + ": " + t.done + "/" + t.total + " etapas feitas, "
+                        + t.blocked + " bloqueada(s)");
+            }
+        } catch (IOException e) {
+            println("Erro: " + e.getMessage());
+        }
+    }
+
+    private static void handleSystemStatus(ClientLibrary client) {
+        try {
+            SystemStatus s = client.getSystemStatus();
+            println("Agentes registados: " + s.agents.size());
+            for (SystemStatus.AgentInfo a : s.agents) {
+                println("  #" + a.id + " tipo " + a.type + " em " + a.host + ":" + a.port
+                        + ", slots ocupados " + a.active + "/" + a.slots + ", " + a.state);
+            }
+            println("Etapas a espera de slot, por tipo: " + s.queued);
         } catch (IOException e) {
             println("Erro: " + e.getMessage());
         }

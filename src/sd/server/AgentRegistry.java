@@ -2,6 +2,7 @@ package sd.server;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 public class AgentRegistry {
@@ -34,11 +35,11 @@ public class AgentRegistry {
         }
     }
 
-    public int registAgent(String type, String host, int port, int N, ArrayList<AgentConnection> conns) {
+    public int registAgent(String type, String host, int port, int N) {
         lock.writeLock().lock();
         try {
             int id = count++;
-            Agent agent = new Agent(id, type, host, port, N, conns);
+            Agent agent = new Agent(id, type, host, port, N);
 
             agentes.put(id, agent);
 
@@ -59,6 +60,15 @@ public class AgentRegistry {
         lock.readLock().lock();
         try {
             return agentes.get(id);
+        } finally {
+            lock.readLock().unlock();
+        }
+    }
+
+    public List<Agent> getAgents() {
+        lock.readLock().lock();
+        try {
+            return new ArrayList<>(agentes.values());
         } finally {
             lock.readLock().unlock();
         }

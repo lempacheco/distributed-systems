@@ -1,15 +1,19 @@
 package sd.client;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.net.Socket;
 import java.util.List;
 import java.util.concurrent.locks.ReentrantLock;
+import sd.common.ClientStatus;
 import sd.common.Graph;
 import sd.common.Message;
 import sd.common.MessageType;
+import sd.common.SystemStatus;
 import sd.common.TaggedConnection;
 import sd.common.TaggedConnection.Frame;
 
@@ -84,6 +88,16 @@ public class ClientLibrary implements AutoCloseable {
         out.flush();
 
         request(MessageType.NOVA_JANELA, bos.toByteArray(), MessageType.OK);
+    }
+
+    public ClientStatus getStatus() throws IOException {
+        Frame reply = request(MessageType.ESTADO, new byte[0], MessageType.ESTADO_RESP);
+        return ClientStatus.readFrom(new DataInputStream(new ByteArrayInputStream(reply.data)));
+    }
+
+    public SystemStatus getSystemStatus() throws IOException {
+        Frame reply = request(MessageType.ESTADO_SISTEMA, new byte[0], MessageType.ESTADO_SISTEMA_RESP);
+        return SystemStatus.readFrom(new DataInputStream(new ByteArrayInputStream(reply.data)));
     }
 
     /** Sends one request and waits, holding no lock, for the reply with the same tag. */

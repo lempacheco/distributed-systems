@@ -1,15 +1,19 @@
 package sd.server;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import sd.common.ClientStatus;
 import sd.common.Graph;
 import sd.common.Message;
 import sd.common.MessageType;
+import sd.common.SystemStatus;
 import sd.common.TaggedConnection;
 import sd.common.TaggedConnection.Frame;
 
@@ -21,6 +25,7 @@ public class ClientSession implements Runnable{
     private final TokenManager tokenManager;
     private final Accounts accounts;
     private final GraphValidator validator;
+    private final ActiveTasks activeTasks = new ActiveTasks();
 
 
     private boolean authenticated = false;
@@ -82,6 +87,12 @@ public class ClientSession implements Runnable{
                         break;
                     case NOVA_JANELA:
                         handleNewWindow(f);
+                        break;
+                    case ESTADO:
+                        handleStatus(f);
+                        break;
+                    case ESTADO_SISTEMA:
+                        handleSystemStatus(f);
                         break;
                     default:
                         sendError(f.tag, "not implemented");
@@ -184,7 +195,8 @@ public class ClientSession implements Runnable{
 
         Stage entry = stages.get(graph.getEntries().get(0));
         Stage exit = stages.get(graph.getExits().get(0));
-        Task task = new Task(f.tag, writer, exit, username, institution, tokenManager);
+        Task task = new Task(f.tag, writer, exit, username, institution, tokenManager, stages.size(), activeTasks);
+        activeTasks.add(f.tag, task);   // before start(): the task may finish right away
         task.start(entry, input);
     }
 
@@ -225,10 +237,11 @@ public class ClientSession implements Runnable{
             return;
         }
 
-        int id = registry.registAgent(type, host, port, N, conns);
+        scheduler.addWorkers(type, N);
+        int id = registry.registAgent(type, host, port, N);
         Agent agent = registry.getAgent(id);
         for (AgentConnection c : conns) {
-            new Thread(new AgentWorker(agent, c, scheduler)).start();
+            new Thread(new AgentWorker(agent, c, scheduler, registry)).start();
         }
         writer.enqueue(new Frame(f.tag, MessageType.OK.code, Message.encodeText(String.valueOf(id))));
     }
@@ -249,18 +262,39 @@ public class ClientSession implements Runnable{
             return;
         }
 
-        if (!scheduler.markRemoving(agent)) {
+        if (!scheduler.markRemoving(agent, writer, f.tag)) {
             sendError(f.tag, "agent " + id + " is already being removed");
-            return;
+        }
+        // no OK here: the last worker of the agent answers when its RPC ends
+    }
+
+    private void handleStatus(Frame f) throws IOException {
+        List<ClientStatus.TaskInfo> tasks = new ArrayList<>();
+        for (Task t : activeTasks.snapshot()) {
+            tasks.add(t.getInfo());
         }
 
-        agent.finishRemoval();
+        ClientStatus status = new ClientStatus(
+                tokenManager.getUserUsage(username), tokenManager.getLimitUser(),
+                tokenManager.getInstitutionUsage(institution), tokenManager.getLimitInstitution(),
+                tasks);
 
-        if (!registry.removeAgent(id)) {
-            sendError(f.tag, "agent " + id + " could not be removed");
-            return;
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        status.writeTo(new DataOutputStream(bos));
+        writer.enqueue(new Frame(f.tag, MessageType.ESTADO_RESP.code, bos.toByteArray()));
+    }
+
+    private void handleSystemStatus(Frame f) throws IOException {
+        List<SystemStatus.AgentInfo> agents = new ArrayList<>();
+        for (Agent a : registry.getAgents()) {
+            agents.add(a.getInfo());
         }
-        writer.enqueue(new Frame(f.tag, MessageType.OK.code, new byte[0]));
+
+        SystemStatus status = new SystemStatus(agents, scheduler.queueSizes());
+
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        status.writeTo(new DataOutputStream(bos));
+        writer.enqueue(new Frame(f.tag, MessageType.ESTADO_SISTEMA_RESP.code, bos.toByteArray()));
     }
 
     private void sendError(int tag, String reason) {

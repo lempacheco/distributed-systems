@@ -1,8 +1,10 @@
 package sd.server;
 
-import java.util.ArrayList;
-import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
+
+import sd.common.MessageType;
+import sd.common.SystemStatus;
+import sd.common.TaggedConnection.Frame;
 
 public class Agent {
     private int id;
@@ -10,23 +12,23 @@ public class Agent {
     private String host;
     private int port;
     private int N;
-    private ArrayList<AgentConnection> connections;
     private volatile AgentState state;
     private int activeRPCs;
     private final ReentrantLock rpcLock;
-    private final Condition rpcsZero;
+    private int workers;
+    private ClientWriter requester;
+    private int requestTag;
 
-    public Agent(int id, String type, String host, int port, int N, ArrayList<AgentConnection> connections) {
+    public Agent(int id, String type, String host, int port, int N) {
         this.id = id;
         this.type = type;
         this.host = host;
         this.port = port;
         this.N = N;
-        this.connections = connections;
+        this.workers = N;
         this.state = AgentState.ACTIVE;
         this.activeRPCs = 0;
         this.rpcLock = new ReentrantLock();
-        this.rpcsZero = this.rpcLock.newCondition();
     }
 
     void rpcStarted() {
@@ -45,9 +47,6 @@ public class Agent {
                 throw new IllegalStateException("rpcFinished without matching rpcStarted");
             }
             this.activeRPCs--;
-            if (this.activeRPCs == 0) {
-                this.rpcsZero.signalAll();
-            }
         } finally {
             this.rpcLock.unlock();
         }
@@ -62,46 +61,48 @@ public class Agent {
         }
     }
 
-    private void closeConnections() {
-        for (AgentConnection connection : this.connections) {
-            connection.close();
+    boolean beginRemoval(ClientWriter requester, int tag) {
+        this.rpcLock.lock();
+        try {
+            if (this.state != AgentState.ACTIVE || this.workers == 0) {
+                return false;
+            }
+            this.state = AgentState.REMOVING;
+            this.requester = requester;
+            this.requestTag = tag;
+            return true;
+        } finally {
+            this.rpcLock.unlock();
         }
     }
 
-    void finishRemoval() {
-        if (this.state != AgentState.REMOVING) {
-            throw new IllegalStateException("agent is not being removed");
-        }
-
-        boolean interrupted = false;
+    boolean workerLeft() {
         this.rpcLock.lock();
         try {
-            while (this.activeRPCs > 0) {
-                try {
-                    this.rpcsZero.await();
-                } catch (InterruptedException e) {
-                    interrupted = true;
-                }
+            return --this.workers == 0;
+        } finally {
+            this.rpcLock.unlock();
+        }
+    }
+
+    void confirmRemoval() {
+        this.rpcLock.lock();
+        try {
+            if (this.requester != null) {
+                this.requester.enqueue(new Frame(this.requestTag, MessageType.OK.code, new byte[0]));
             }
         } finally {
             this.rpcLock.unlock();
         }
-
-        try {
-            closeConnections();
-        } finally {
-            if (interrupted) {
-                Thread.currentThread().interrupt();
-            }
-        }
     }
 
-    boolean beginRemoval() {
-        if (this.state != AgentState.ACTIVE) {
-            return false;
-        }
-        this.state = AgentState.REMOVING;
-        return true;
+    int getId() {
+        return this.id;
+    }
+
+    SystemStatus.AgentInfo getInfo() {
+        return new SystemStatus.AgentInfo(this.id, this.type, this.host, this.port,
+                this.N, getActiveRPCs(), this.state.name());
     }
 
     public AgentState getState() {

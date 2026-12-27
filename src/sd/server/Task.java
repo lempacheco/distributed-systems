@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.locks.ReentrantLock;
+import sd.common.ClientStatus;
 import sd.common.Message;
 import sd.common.MessageType;
 import sd.common.TaggedConnection.Frame;
@@ -20,9 +21,12 @@ public class Task {
     private final String institution;
     private final TokenManager tokenManager;
     private int blockedStages = 0;
+    private final int totalStages;
+    private final ActiveTasks activeTasks;
 
     public Task(int tag, ClientWriter writer, Stage stageOut,
-                String username, String institution, TokenManager tokenManager) {
+                String username, String institution, TokenManager tokenManager,
+                int totalStages, ActiveTasks activeTasks) {
         this.tag = tag;
         this.writer = writer;
         this.stageOut = stageOut;
@@ -31,6 +35,8 @@ public class Task {
         this.username = username;
         this.institution = institution;
         this.tokenManager = tokenManager;
+        this.totalStages = totalStages;
+        this.activeTasks = activeTasks;
     }
 
     public void start(Stage stage, List<String> input) {
@@ -55,6 +61,7 @@ public class Task {
             s.setState(StageState.FEITA);
 
             if (s == this.stageOut) {
+                this.activeTasks.remove(this.tag);
                 this.writer.enqueue(
                         new Frame(this.tag, MessageType.RESULTADO.code, Message.encodeStrings(output)));
                 return;
@@ -87,8 +94,18 @@ public class Task {
                 return;
             else {
                 this.failure = true;
+                this.activeTasks.remove(this.tag);
                 this.writer.enqueue(new Frame(this.tag, MessageType.ERRO.code, Message.encodeText(reason)));
             }
+        } finally {
+            this.lock.unlock();
+        }
+    }
+
+    public ClientStatus.TaskInfo getInfo() {
+        this.lock.lock();
+        try {
+            return new ClientStatus.TaskInfo(this.tag, this.outputs.size(), this.totalStages, this.blockedStages);
         } finally {
             this.lock.unlock();
         }
