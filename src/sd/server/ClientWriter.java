@@ -11,10 +11,13 @@ import java.util.concurrent.locks.ReentrantLock;
 
 public class ClientWriter implements Runnable {
 
+    private static final int MAX_QUEUED = 64;
+
     private final TaggedConnection conn; 
     private final Queue<Frame> queue = new ArrayDeque<>();
     private final ReentrantLock lock = new ReentrantLock(); 
     private final Condition notEmpty = lock.newCondition(); 
+    private final Condition notFull = lock.newCondition();
     private boolean closed = false;
 
     public ClientWriter(TaggedConnection conn) {
@@ -32,11 +35,24 @@ public class ClientWriter implements Runnable {
         }
     }
 
+    // Only the ClientSession may wait here: agent workers must never wait for a slow client.
+    public void awaitRoom() throws InterruptedException {
+        lock.lock();
+        try {
+            while (queue.size() >= MAX_QUEUED && !closed) {
+                notFull.await();
+            }
+        } finally {
+            lock.unlock();
+        }
+    }
+
     public void close(){
         lock.lock();
         try {
             closed = true;
             notEmpty.signal();
+            notFull.signal();
         } finally {
             lock.unlock();
         }
@@ -54,6 +70,7 @@ public class ClientWriter implements Runnable {
                     }
                     if (queue.isEmpty() && closed) return;
                     f = queue.poll();
+                    if (queue.size() < MAX_QUEUED) notFull.signal();
                 } finally {
                     lock.unlock();
                 }

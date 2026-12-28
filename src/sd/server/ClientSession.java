@@ -46,6 +46,7 @@ public class ClientSession implements Runnable{
     public void run() {
         try {
             while (true) {
+                writer.awaitRoom();
                 Frame f = conn.receive();  // blocks until a request arrives
 
                 MessageType t = MessageType.fromCode(f.type);
@@ -99,7 +100,7 @@ public class ClientSession implements Runnable{
                         break;
                 }
             }
-        } catch (IOException e) {
+        } catch (IOException | InterruptedException e) {
             // EOF or socket closed: the client left
         } finally {
             writer.close();
@@ -196,7 +197,11 @@ public class ClientSession implements Runnable{
         Stage entry = stages.get(graph.getEntries().get(0));
         Stage exit = stages.get(graph.getExits().get(0));
         Task task = new Task(f.tag, writer, exit, username, institution, tokenManager, stages.size(), activeTasks);
-        activeTasks.add(f.tag, task);   // before start(): the task may finish right away
+        // before start(): the task may finish right away
+        if (!activeTasks.add(f.tag, task)) {
+            sendError(f.tag, "too many tasks in progress");
+            return;
+        }
         task.start(entry, input);
     }
 

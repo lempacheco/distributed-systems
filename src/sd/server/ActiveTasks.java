@@ -8,13 +8,17 @@ import java.util.concurrent.locks.ReentrantLock;
 
 /** Running tasks of one client connection. Lock order: task -> active tasks. */
 public class ActiveTasks {
+    private static final int MAX_TASKS = 256;
+
     private final ReentrantLock lock = new ReentrantLock();
     private final Map<Integer, Task> tasks = new HashMap<>();
 
-    public void add(int tag, Task task) {
+    public boolean add(int tag, Task task) {
         lock.lock();
         try {
+            if (tasks.size() >= MAX_TASKS) return false;
             tasks.put(tag, task);
+            return true;
         } finally {
             lock.unlock();
         }
