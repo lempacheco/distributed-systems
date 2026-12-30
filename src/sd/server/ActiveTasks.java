@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.locks.ReentrantLock;
 
-/** Running tasks of one client connection. Lock order: task -> active tasks. */
+// running tasks of one client connection
 public class ActiveTasks {
     private static final int MAX_TASKS = 256;
 

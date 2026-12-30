@@ -185,7 +185,7 @@ public class ClientSession implements Runnable{
 
         Map<Integer, Stage> stages = new HashMap<>();
         for(int id: graph.getNodes()) {
-            stages.put(id, new Stage(String.valueOf(id), graph.getType(id)));
+            stages.put(id, new Stage(id, graph.getType(id)));
         }
 
         for(int id: graph.getNodes()) {

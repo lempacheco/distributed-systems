@@ -21,14 +21,14 @@ public class Demultiplexer implements AutoCloseable {
     private final Map<Integer, Entry> entries = new HashMap<>();
     private IOException error = null;
 
-    /** Frames that arrived and the condition its owner waits on. */
+    // frames that arrived and the condition its owner waits on.
     private class Entry {
         final Queue<Frame> frames = new ArrayDeque<>();
         final Condition cond = lock.newCondition();
         int waiters = 0;
     }
 
-    /** Single reader of the socket: delivers each frame to the mailbox of its tag. */
+    // single reader of the socket: delivers each frame to the mailbox of its tag
     private class Reader implements Runnable {
 
         @Override

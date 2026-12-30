@@ -52,13 +52,13 @@ public class TaggedConnection implements AutoCloseable {
 			int tag = is.readInt();
 
 			int type = is.readInt();
-			
+
 			int size = is.readInt();
 			if (size < 0) throw new IOException("invalid frame size: " + size);
-			
+
 			byte[] data = new byte[size];
 			is.readFully(data);
-			
+
 			return new Frame(tag, type, data);
 		} finally {
 			rcvlock.unlock();

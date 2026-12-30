@@ -8,12 +8,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Payload encoding (the data field of a Frame).
- *
- *   SUBMETER / RESULTADO : writeInt(n) + n × writeUTF   (same format as the agent)
- *   ERRO                 : writeUTF(message)
- */
 public class Message {
 
     private Message() {}
@@ -29,7 +23,6 @@ public class Message {
             out.flush();
             return bos.toByteArray();
         } catch (IOException e) {
-            // writing to memory never fails
             throw new RuntimeException(e);
         }
     }
@@ -55,7 +48,6 @@ public class Message {
             out.flush();
             return bos.toByteArray();
         } catch (IOException e) {
-            // writing to memory never fails
             throw new RuntimeException(e);
         }
     }

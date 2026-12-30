@@ -8,7 +8,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Description of a task: which stages exist and how they depend on each other. */
 public class Graph {
     private final Map<Integer, String> types = new HashMap<>();             // stage id -> agent type
     private final Map<Integer, List<Integer>> successors = new HashMap<>(); // stage id -> stages that depend on it
@@ -52,7 +51,7 @@ public class Graph {
         return inputCounts.get(id);
     }
 
-    /** Stages without predecessors. A valid graph has exactly one. */
+    // stages without predecessors
     public List<Integer> getEntries() {
         List<Integer> result = new ArrayList<>();
         for (int id : types.keySet()) {
@@ -63,7 +62,7 @@ public class Graph {
         return result;
     }
 
-    /** Stages without successors. A valid graph has exactly one. */
+    // stages without successors
     public List<Integer> getExits() {
         List<Integer> result = new ArrayList<>();
         for (int id : types.keySet()) {
@@ -74,7 +73,7 @@ public class Graph {
         return result;
     }
 
-    // Serialization
+    // serialization
 
     public void writeTo(DataOutputStream out) throws IOException {
         out.writeInt(types.size());

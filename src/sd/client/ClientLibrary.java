@@ -100,7 +100,6 @@ public class ClientLibrary implements AutoCloseable {
         return SystemStatus.readFrom(new DataInputStream(new ByteArrayInputStream(reply.data)));
     }
 
-    /** Sends one request and waits, holding no lock, for the reply with the same tag. */
     private Frame request(MessageType type, byte[] payload, MessageType expected) throws IOException {
         int tag = newTag();
         demux.send(new Frame(tag, type.code, payload));

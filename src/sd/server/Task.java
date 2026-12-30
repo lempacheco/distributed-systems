@@ -14,7 +14,7 @@ public class Task {
     private final int tag;
     private final ClientWriter writer;
     private final Stage stageOut;
-    private final Map<String, List<String>> outputs;
+    private final Map<Integer, List<String>> outputs;
     private final ReentrantLock lock;
     private boolean failure;
     private final String username;
