@@ -6,7 +6,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-public class ClientStatus {
+public class ClientStatus implements Message {
 
     public static class TaskInfo {
         public final int tag;
@@ -36,7 +36,8 @@ public class ClientStatus {
         this.tasks = tasks;
     }
 
-    public void writeTo(DataOutputStream out) throws IOException {
+    @Override
+    public void serialize(DataOutputStream out) throws IOException {
         out.writeInt(userUsed);
         out.writeInt(userLimit);
         out.writeInt(instUsed);
@@ -50,7 +51,7 @@ public class ClientStatus {
         }
     }
 
-    public static ClientStatus readFrom(DataInputStream in) throws IOException {
+    public static ClientStatus deserialize(DataInputStream in) throws IOException {
         int userUsed = in.readInt();
         int userLimit = in.readInt();
         int instUsed = in.readInt();

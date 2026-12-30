@@ -8,7 +8,6 @@ import java.util.concurrent.locks.ReentrantLock;
 
 public class TokenManager {
 
-    /** Consumption of one client or one institution in its current window. */
     private static class Account {
         final int limit;
         final ReentrantLock lock = new ReentrantLock();
@@ -55,7 +54,7 @@ public class TokenManager {
             return;
         }
         if (admit(job)) {
-            job.resumed(); // no effect unless the stage was blocked before
+            job.resumed();
             scheduler.enqueueJob(job);
         }
     }

@@ -8,12 +8,12 @@ import java.util.concurrent.locks.ReentrantLock;
 public class TaggedConnection implements AutoCloseable {
 	public static class Frame {
 		public final int tag;
-		public final int type;
-		public final byte[] data;
-		public Frame (int tag, int type, byte[] data) {
+		public final MessageType type;
+		public final Message message;
+		public Frame (int tag, MessageType type, Message message) {
 			this.tag = tag;
 			this.type = type;
-			this.data = data;
+			this.message = message;
 		}
 	}
 
@@ -29,13 +29,12 @@ public class TaggedConnection implements AutoCloseable {
 		this.os = new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()));
 	}
 
-	public void send (int tag, int type, byte[] data) throws IOException {
+	public void send (int tag, MessageType type, Message message) throws IOException {
 		sndlock.lock();
 		try {
 			os.writeInt(tag);
-			os.writeInt(type);
-			os.writeInt(data.length);
-			os.write(data);
+			os.writeInt(type.code);
+			message.serialize(os);
 			os.flush();
 		} finally {
 			sndlock.unlock();
@@ -43,7 +42,7 @@ public class TaggedConnection implements AutoCloseable {
 	}
 
 	public void send (Frame f) throws IOException {
-		send(f.tag, f.type, f.data);
+		send(f.tag, f.type, f.message);
 	}
 
 	public Frame receive() throws IOException {
@@ -51,15 +50,11 @@ public class TaggedConnection implements AutoCloseable {
 		try {
 			int tag = is.readInt();
 
-			int type = is.readInt();
-			
-			int size = is.readInt();
-			if (size < 0) throw new IOException("invalid frame size: " + size);
-			
-			byte[] data = new byte[size];
-			is.readFully(data);
-			
-			return new Frame(tag, type, data);
+			int code = is.readInt();
+			MessageType type = MessageType.fromCode(code);
+			if (type == null) throw new IOException("unknown message type: " + code);
+
+			return new Frame(tag, type, type.deserialize(is));
 		} finally {
 			rcvlock.unlock();
 		}

@@ -15,12 +15,32 @@ import sd.common.SystemStatus;
 public class TextUI {
     private static int nextJobId = 1;
     private static final ReentrantLock OUT_LOCK = new ReentrantLock();
-    private static volatile boolean exiting = false;
+    private static boolean exiting = false;
 
     private static void println(String s) {
         OUT_LOCK.lock();
         try {
             System.out.println(s);
+        } finally {
+            OUT_LOCK.unlock();
+        }
+    }
+
+    private static void printError(String s) {
+        OUT_LOCK.lock();
+        try {
+            if (!exiting) {
+                System.out.println(s);
+            }
+        } finally {
+            OUT_LOCK.unlock();
+        }
+    }
+
+    private static void setExiting() {
+        OUT_LOCK.lock();
+        try {
+            exiting = true;
         } finally {
             OUT_LOCK.unlock();
         }
@@ -81,7 +101,7 @@ public class TextUI {
 
                 String option = stdin.readLine();
                 if (option == null || option.trim().equals("0")) {
-                    exiting = true;
+                    setExiting();
                     break;
                 }
 
@@ -298,9 +318,7 @@ public class TextUI {
                     OUT_LOCK.unlock();
                 }
             } catch (IOException e) {
-                if (!exiting) {
-                    println("\n[Tarefa #" + jobId + "] Erro: " + e.getMessage());
-                }
+                printError("\n[Tarefa #" + jobId + "] Erro: " + e.getMessage());
             }
         }).start();
     }
@@ -358,9 +376,7 @@ public class TextUI {
                 client.removeAgent(id);
                 println("Agente " + id + " removido.");
             } catch (IOException e) {
-                if (!exiting) {
-                    println("Erro: " + e.getMessage());
-                }
+                printError("Erro: " + e.getMessage());
             }
         }).start();
     }

@@ -8,11 +8,20 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Description of a task: which stages exist and how they depend on each other. */
 public class Graph {
     private final Map<Integer, String> types = new HashMap<>();             // stage id -> agent type
     private final Map<Integer, List<Integer>> successors = new HashMap<>(); // stage id -> stages that depend on it
     private final Map<Integer, Integer> inputCounts = new HashMap<>();      // stage id -> number of predecessors
+
+    public Graph() {}
+
+    public Graph(Graph g) {
+        for (int id : g.getNodes())
+            addNode(id, g.getType(id));
+        for (int id : getNodes())
+            for (int to : g.getSuccessors(id))
+                addEdge(id, to);
+    }
 
     public void addNode(int id, String type) {
         if (types.containsKey(id)) {
@@ -52,7 +61,7 @@ public class Graph {
         return inputCounts.get(id);
     }
 
-    /** Stages without predecessors. A valid graph has exactly one. */
+    // stages without predecessors
     public List<Integer> getEntries() {
         List<Integer> result = new ArrayList<>();
         for (int id : types.keySet()) {
@@ -63,7 +72,7 @@ public class Graph {
         return result;
     }
 
-    /** Stages without successors. A valid graph has exactly one. */
+    // stages without successors
     public List<Integer> getExits() {
         List<Integer> result = new ArrayList<>();
         for (int id : types.keySet()) {
@@ -74,9 +83,9 @@ public class Graph {
         return result;
     }
 
-    // Serialization
+    // serialization
 
-    public void writeTo(DataOutputStream out) throws IOException {
+    public void serialize(DataOutputStream out) throws IOException {
         out.writeInt(types.size());
         for (int id : types.keySet()) {
             out.writeInt(id); 
@@ -92,20 +101,24 @@ public class Graph {
         }
     }
 
-    public static Graph readFrom(DataInputStream in) throws IOException {
+    public static Graph deserialize(DataInputStream in) throws IOException {
         Graph g = new Graph();
-        int nodes = in.readInt();
-        for (int i = 0; i < nodes; i++) {
-            int id = in.readInt();
-            String type = in.readUTF();
-            g.addNode(id, type);
-        }
-        for (int i = 0; i < nodes; i++) {
-            int from = in.readInt();
-            int count = in.readInt();
-            for (int j = 0; j < count; j++) {
-                g.addEdge(from, in.readInt());
+        try {
+            int nodes = in.readInt();
+            for (int i = 0; i < nodes; i++) {
+                int id = in.readInt();
+                String type = in.readUTF();
+                g.addNode(id, type);
             }
+            for (int i = 0; i < nodes; i++) {
+                int from = in.readInt();
+                int count = in.readInt();
+                for (int j = 0; j < count; j++) {
+                    g.addEdge(from, in.readInt());
+                }
+            }
+        } catch (IllegalArgumentException e) {
+            throw new IOException("malformed graph: " + e.getMessage());
         }
         return g;
     }

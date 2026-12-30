@@ -6,15 +6,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.locks.ReentrantLock;
 import sd.common.ClientStatus;
-import sd.common.Message;
+import sd.common.Empty;
 import sd.common.MessageType;
+import sd.common.StringList;
 import sd.common.TaggedConnection.Frame;
+import sd.common.Text;
 
 public class Task {
     private final int tag;
     private final ClientWriter writer;
     private final Stage stageOut;
-    private final Map<String, List<String>> outputs;
+    private final Map<Integer, List<String>> outputs;
     private final ReentrantLock lock;
     private boolean failure;
     private final String username;
@@ -63,7 +65,7 @@ public class Task {
             if (s == this.stageOut) {
                 this.activeTasks.remove(this.tag);
                 this.writer.enqueue(
-                        new Frame(this.tag, MessageType.RESULTADO.code, Message.encodeStrings(output)));
+                        new Frame(this.tag, MessageType.RESULTADO, new StringList(output)));
                 return;
             }
 
@@ -95,7 +97,7 @@ public class Task {
             else {
                 this.failure = true;
                 this.activeTasks.remove(this.tag);
-                this.writer.enqueue(new Frame(this.tag, MessageType.ERRO.code, Message.encodeText(reason)));
+                this.writer.enqueue(new Frame(this.tag, MessageType.ERRO, new Text(reason)));
             }
         } finally {
             this.lock.unlock();
@@ -144,7 +146,7 @@ public class Task {
                 return;
             if (s.getState() == StageState.PRONTA) {
                 s.setState(StageState.BLOQUEADA);
-                if(++this.blockedStages == 1) this.writer.enqueue(new Frame(this.tag, MessageType.NOTIF_BLOQUEADA.code, Message.encodeText("tokens")));
+                if(++this.blockedStages == 1) this.writer.enqueue(new Frame(this.tag, MessageType.NOTIF_BLOQUEADA, new Text("tokens")));
             }
         } finally {
             this.lock.unlock();
@@ -158,7 +160,7 @@ public class Task {
                 return;
             if (s.getState() == StageState.BLOQUEADA) {
                 s.setState(StageState.PRONTA);
-                if(--this.blockedStages == 0) this.writer.enqueue(new Frame(this.tag, MessageType.NOTIF_RETOMADA.code,new byte[0]));
+                if(--this.blockedStages == 0) this.writer.enqueue(new Frame(this.tag, MessageType.NOTIF_RETOMADA, new Empty()));
             }
         } finally {
             this.lock.unlock();

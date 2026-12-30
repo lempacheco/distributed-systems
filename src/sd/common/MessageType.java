@@ -1,5 +1,8 @@
 package sd.common;
 
+import java.io.DataInputStream;
+import java.io.IOException;
+
 public enum MessageType {
 
     // CLIENT -> SERVER
@@ -19,7 +22,8 @@ public enum MessageType {
     NOTIF_BLOQUEADA       (23, false, false),
     NOTIF_RETOMADA        (24, false, false),
     ESTADO_RESP           (25, false, false),
-    ESTADO_SISTEMA_RESP   (26, false, false);
+    ESTADO_SISTEMA_RESP   (26, false, false),
+    AGENTE_ADICIONADO     (27, false, false);
 
     public final int code;
     public final boolean adminOnly;
@@ -38,5 +42,39 @@ public enum MessageType {
 
     public static MessageType fromCode(int code) {
         return (code >= 0 && code < BY_CODE.length) ? BY_CODE[code] : null;
+    }
+
+    public Message deserialize(DataInputStream in) throws IOException {
+        switch (this) {
+            case REGISTO:
+                return Registration.deserialize(in);
+            case LOGIN:
+                return Login.deserialize(in);
+            case SUBMETER:
+                return Submission.deserialize(in);
+            case ADD_AGENTE:
+                return NewAgent.deserialize(in);
+            case REMOVER_AGENTE:
+            case AGENTE_ADICIONADO:
+                return AgentId.deserialize(in);
+            case NOVA_JANELA:
+                return NewWindow.deserialize(in);
+            case ERRO:
+            case NOTIF_BLOQUEADA:
+                return Text.deserialize(in);
+            case RESULTADO:
+                return StringList.deserialize(in);
+            case ESTADO_RESP:
+                return ClientStatus.deserialize(in);
+            case ESTADO_SISTEMA_RESP:
+                return SystemStatus.deserialize(in);
+            case ESTADO:
+            case ESTADO_SISTEMA:
+            case OK:
+            case NOTIF_RETOMADA:
+                return new Empty();
+            default:
+                throw new IOException("message type without format: " + this);
+        }
     }
 }

@@ -2,6 +2,7 @@ package sd.server;
 
 import java.util.concurrent.locks.ReentrantLock;
 
+import sd.common.Empty;
 import sd.common.MessageType;
 import sd.common.SystemStatus;
 import sd.common.TaggedConnection.Frame;
@@ -12,7 +13,7 @@ public class Agent {
     private String host;
     private int port;
     private int N;
-    private volatile AgentState state;
+    private AgentState state;
     private int activeRPCs;
     private final ReentrantLock rpcLock;
     private int workers;
@@ -89,7 +90,7 @@ public class Agent {
         this.rpcLock.lock();
         try {
             if (this.requester != null) {
-                this.requester.enqueue(new Frame(this.requestTag, MessageType.OK.code, new byte[0]));
+                this.requester.enqueue(new Frame(this.requestTag, MessageType.OK, new Empty()));
             }
         } finally {
             this.rpcLock.unlock();
@@ -102,11 +103,16 @@ public class Agent {
 
     SystemStatus.AgentInfo getInfo() {
         return new SystemStatus.AgentInfo(this.id, this.type, this.host, this.port,
-                this.N, getActiveRPCs(), this.state.name());
+                this.N, getActiveRPCs(), getState().name());
     }
 
     public AgentState getState() {
-        return this.state;
+        this.rpcLock.lock();
+        try {
+            return this.state;
+        } finally {
+            this.rpcLock.unlock();
+        }
     }
 
     public String getType() {

@@ -21,14 +21,14 @@ public class Demultiplexer implements AutoCloseable {
     private final Map<Integer, Entry> entries = new HashMap<>();
     private IOException error = null;
 
-    /** Frames that arrived and the condition its owner waits on. */
+    // frames that arrived and the condition its owner waits on.
     private class Entry {
         final Queue<Frame> frames = new ArrayDeque<>();
         final Condition cond = lock.newCondition();
         int waiters = 0;
     }
 
-    /** Single reader of the socket: delivers each frame to the mailbox of its tag. */
+    // single reader of the socket: delivers each frame to the mailbox of its tag
     private class Reader implements Runnable {
 
         @Override
@@ -94,9 +94,9 @@ public class Demultiplexer implements AutoCloseable {
         return e;
     }
 
-    private boolean isNotification(int type) {
-        return type == MessageType.NOTIF_BLOQUEADA.code 
-            || type == MessageType.NOTIF_RETOMADA.code;
+    private boolean isNotification(MessageType type) {
+        return type == MessageType.NOTIF_BLOQUEADA 
+            || type == MessageType.NOTIF_RETOMADA;
     }
 
     private void notifyListener(Frame frame) {
@@ -105,7 +105,7 @@ public class Demultiplexer implements AutoCloseable {
         }
 
         try {
-            if (frame.type == MessageType.NOTIF_BLOQUEADA.code) {
+            if (frame.type == MessageType.NOTIF_BLOQUEADA) {
             listener.onTaskBlocked(frame.tag);
             } else {
                 listener.onTaskResumed(frame.tag);

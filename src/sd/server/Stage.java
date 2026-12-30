@@ -4,14 +4,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class Stage {
-    private final String id;
+    private final int id;
     private final String type;
     private int count;
     private List<Stage> nextStages;
     private List<Stage> prevStages;
     private StageState state;
 
-    public Stage (String id, String type) {
+    public Stage (int id, String type) {
         this.id = id;
         this.type = type;
         this.count = 0;
@@ -31,7 +31,7 @@ public class Stage {
         return false;
     }
 
-    public String getId() {
+    public int getId() {
         return this.id;
     }
 

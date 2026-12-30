@@ -1,21 +1,24 @@
 package sd.server;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.DataInputStream;
-import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import sd.common.AgentId;
 import sd.common.ClientStatus;
+import sd.common.Empty;
 import sd.common.Graph;
-import sd.common.Message;
+import sd.common.Login;
 import sd.common.MessageType;
+import sd.common.NewAgent;
+import sd.common.NewWindow;
+import sd.common.Registration;
+import sd.common.Submission;
 import sd.common.SystemStatus;
 import sd.common.TaggedConnection;
 import sd.common.TaggedConnection.Frame;
+import sd.common.Text;
 
 public class ClientSession implements Runnable{
     private final TaggedConnection conn; 
@@ -49,11 +52,7 @@ public class ClientSession implements Runnable{
                 writer.awaitRoom();
                 Frame f = conn.receive();  // blocks until a request arrives
 
-                MessageType t = MessageType.fromCode(f.type);
-                if (t == null) {
-                    sendError(f.tag, "unknown message type: " + f.type);
-                    continue;
-                }
+                MessageType t = f.type;
 
                 if (!authenticated && !t.allowedBeforeLogin) {
                     sendError(f.tag, "authentication required");
@@ -108,22 +107,10 @@ public class ClientSession implements Runnable{
     }
 
     private void handleRegister(Frame f) {
-        List<String> data;
-        try {
-            data = Message.decodeStrings(f.data);
-        } catch (IOException e) {
-            sendError(f.tag, "malformed REGISTO request");
-            return;
-        }
-
-        if (data.size() != 3) {
-            sendError(f.tag, "malformed REGISTO request");
-            return;
-        }
-
-        String name = data.get(0);
-        String password = data.get(1);
-        String institution = data.get(2);
+        Registration data = (Registration) f.message;
+        String name = data.name();
+        String password = data.password();
+        String institution = data.institution();
 
         if (name.isBlank() || password.isBlank() || institution.isBlank()) {
             sendError(f.tag, "name, password and institution must not be blank");
@@ -135,25 +122,13 @@ public class ClientSession implements Runnable{
             return;
         }
 
-        writer.enqueue(new Frame(f.tag, MessageType.OK.code, new byte[0]));
+        writer.enqueue(new Frame(f.tag, MessageType.OK, new Empty()));
     }
 
     private void handleLogin(Frame f) {
-        List<String> data;
-        try {
-            data = Message.decodeStrings(f.data);
-        } catch (IOException e) {
-            sendError(f.tag, "malformed LOGIN request");
-            return;
-        }
-
-        if (data.size() != 2) {
-            sendError(f.tag, "malformed LOGIN request");
-            return;
-        }
-
-        String name = data.get(0);
-        String password = data.get(1);
+        Login data = (Login) f.message;
+        String name = data.name();
+        String password = data.password();
 
         if (!accounts.login(name, password)) {
             sendError(f.tag, "invalid credentials");
@@ -163,21 +138,15 @@ public class ClientSession implements Runnable{
         authenticated = true;
         username = name;
         institution = accounts.getInstitutionOf(name);
-        writer.enqueue(new Frame(f.tag, MessageType.OK.code, new byte[0]));
+        writer.enqueue(new Frame(f.tag, MessageType.OK, new Empty()));
     }
 
     private void handleSubmit(Frame f) {
-        Graph graph;
-        List<String> input;
+        Submission data = (Submission) f.message;
+        Graph graph = data.graph();
 
         try {
-            DataInputStream data = new DataInputStream(new ByteArrayInputStream(f.data)); 
-            graph = Graph.readFrom(data); 
-            input = Message.decodeStrings(data.readAllBytes());
             validator.validate(graph); 
-        } catch (IOException e) {
-            sendError(f.tag, "malformed SUBMETER request");
-            return;
         } catch (IllegalArgumentException e) {
             sendError(f.tag, "invalid graph: " + e.getMessage());
             return;
@@ -185,7 +154,7 @@ public class ClientSession implements Runnable{
 
         Map<Integer, Stage> stages = new HashMap<>();
         for(int id: graph.getNodes()) {
-            stages.put(id, new Stage(String.valueOf(id), graph.getType(id)));
+            stages.put(id, new Stage(id, graph.getType(id)));
         }
 
         for(int id: graph.getNodes()) {
@@ -202,27 +171,15 @@ public class ClientSession implements Runnable{
             sendError(f.tag, "too many tasks in progress");
             return;
         }
-        task.start(entry, input);
+        task.start(entry, data.input());
     }
 
     private void handleNewAgent(Frame f) {
-        DataInputStream data;
-        ByteArrayInputStream byteData = new ByteArrayInputStream(f.data);
-        data = new DataInputStream(byteData);
-
-        String type, host;
-        int port, N;
-
-        //readUTF
-        try {
-            type = data.readUTF();
-            host = data.readUTF();
-            port = data.readInt();
-            N = data.readInt();
-        } catch (IOException e) {
-            sendError(f.tag, "Incorrect read");
-            return;
-        }
+        NewAgent data = (NewAgent) f.message;
+        String type = data.type();
+        String host = data.host();
+        int port = data.port();
+        int N = data.n();
 
         if (type.isBlank()) {sendError(f.tag, "Invalid type"); return;}
         if (host.isBlank()) {sendError(f.tag, "Invalid host"); return;}
@@ -248,18 +205,11 @@ public class ClientSession implements Runnable{
         for (AgentConnection c : conns) {
             new Thread(new AgentWorker(agent, c, scheduler, registry)).start();
         }
-        writer.enqueue(new Frame(f.tag, MessageType.OK.code, Message.encodeText(String.valueOf(id))));
+        writer.enqueue(new Frame(f.tag, MessageType.AGENTE_ADICIONADO, new AgentId(id)));
     }
 
     private void handleRemoveAgent(Frame f) {
-        DataInputStream data = new DataInputStream(new ByteArrayInputStream(f.data));
-        int id;
-        try {
-            id = data.readInt();
-        } catch (IOException e) {
-            sendError(f.tag, "malformed REMOVER_AGENTE request");
-            return;
-        }
+        int id = ((AgentId) f.message).id();
 
         Agent agent = registry.getAgent(id);
         if (agent == null) {
@@ -273,7 +223,7 @@ public class ClientSession implements Runnable{
         // no OK here: the last worker of the agent answers when its RPC ends
     }
 
-    private void handleStatus(Frame f) throws IOException {
+    private void handleStatus(Frame f) {
         List<ClientStatus.TaskInfo> tasks = new ArrayList<>();
         for (Task t : activeTasks.snapshot()) {
             tasks.add(t.getInfo());
@@ -283,49 +233,31 @@ public class ClientSession implements Runnable{
                 tokenManager.getUserUsage(username), tokenManager.getLimitUser(),
                 tokenManager.getInstitutionUsage(institution), tokenManager.getLimitInstitution(),
                 tasks);
-
-        ByteArrayOutputStream bos = new ByteArrayOutputStream();
-        status.writeTo(new DataOutputStream(bos));
-        writer.enqueue(new Frame(f.tag, MessageType.ESTADO_RESP.code, bos.toByteArray()));
+        writer.enqueue(new Frame(f.tag, MessageType.ESTADO_RESP, status));
     }
 
-    private void handleSystemStatus(Frame f) throws IOException {
+    private void handleSystemStatus(Frame f) {
         List<SystemStatus.AgentInfo> agents = new ArrayList<>();
         for (Agent a : registry.getAgents()) {
             agents.add(a.getInfo());
         }
 
         SystemStatus status = new SystemStatus(agents, scheduler.queueSizes());
-
-        ByteArrayOutputStream bos = new ByteArrayOutputStream();
-        status.writeTo(new DataOutputStream(bos));
-        writer.enqueue(new Frame(f.tag, MessageType.ESTADO_SISTEMA_RESP.code, bos.toByteArray()));
+        writer.enqueue(new Frame(f.tag, MessageType.ESTADO_SISTEMA_RESP, status));
     }
 
     private void sendError(int tag, String reason) {
-        writer.enqueue(new Frame(tag, MessageType.ERRO.code, Message.encodeText(reason)));
+        writer.enqueue(new Frame(tag, MessageType.ERRO, new Text(reason)));
     }
 
     private void handleNewWindow(Frame f) {
-        DataInputStream data;
-        ByteArrayInputStream byteData = new ByteArrayInputStream(f.data);
-        data = new DataInputStream(byteData);
-
-        boolean isInstitution;
-        String name;
-
-        try {
-            isInstitution = data.readBoolean();
-            name = data.readUTF();
-        } catch (IOException e) {
-            sendError(f.tag, "malformed NOVA_JANELA request");
-            return;
-        }
+        NewWindow data = (NewWindow) f.message;
+        String name = data.name();
 
         if (name.isBlank()) {sendError(f.tag, "Name is blank"); return;}
-        if (isInstitution) this.tokenManager.resetInstitution(name);
+        if (data.isInstitution()) this.tokenManager.resetInstitution(name);
         else this.tokenManager.resetUser(name);
-        this.writer.enqueue(new Frame(f.tag, MessageType.OK.code, new byte[0]));
+        this.writer.enqueue(new Frame(f.tag, MessageType.OK, new Empty()));
     }
 
 }

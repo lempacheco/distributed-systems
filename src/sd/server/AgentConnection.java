@@ -15,8 +15,8 @@ public class AgentConnection {
     private final int port;
 
     private final Socket socket;
-    private final DataInputStream in;    // reads the agent's reply
-    private final DataOutputStream out;  // writes the request to the agent
+    private final DataInputStream in;
+    private final DataOutputStream out;
     private final ReentrantLock lock = new ReentrantLock();
 
     public AgentConnection(String host, int port) throws IOException {
@@ -27,23 +27,19 @@ public class AgentConnection {
         this.out = new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()));
     }
 
-    /**
-     * Sends one RPC to the agent and waits for its reply.
-     * Thread-safe: concurrent callers are served one at a time.
-     */
     public List<String> call(List<String> input) throws IOException {
         int count = input.size();
         this.lock.lock();
         try {
 
-            //writing to output N times. N=input's size
+            // writing to output N times. N=input's size
             out.writeInt(count);
             for (int i=0; i<count; i++) {
                 out.writeUTF(input.get(i));
             }
             out.flush();
 
-            //reading reply
+            // reading reply
             int n = in.readInt();
             List<String> result = new ArrayList<>();
 

@@ -35,7 +35,6 @@ public class ClientWriter implements Runnable {
         }
     }
 
-    // Only the ClientSession may wait here: agent workers must never wait for a slow client.
     public void awaitRoom() throws InterruptedException {
         lock.lock();
         try {

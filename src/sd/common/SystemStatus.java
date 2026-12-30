@@ -8,7 +8,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-public class SystemStatus {
+public class SystemStatus implements Message {
 
     public static class AgentInfo {
         public final int id;
@@ -38,7 +38,8 @@ public class SystemStatus {
         this.queued = queued;
     }
 
-    public void writeTo(DataOutputStream out) throws IOException {
+    @Override
+    public void serialize(DataOutputStream out) throws IOException {
         out.writeInt(agents.size());
         for (AgentInfo a : agents) {
             out.writeInt(a.id);
@@ -56,7 +57,7 @@ public class SystemStatus {
         }
     }
 
-    public static SystemStatus readFrom(DataInputStream in) throws IOException {
+    public static SystemStatus deserialize(DataInputStream in) throws IOException {
         int n = in.readInt();
         List<AgentInfo> agents = new ArrayList<>();
         for (int i = 0; i < n; i++) {
