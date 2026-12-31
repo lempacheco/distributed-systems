@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class StringList extends ArrayList<String> implements Message {
+    public static final int MAX_BYTES = 65535;
 
     public StringList() {}
 
@@ -29,5 +30,16 @@ public class StringList extends ArrayList<String> implements Message {
         for (int i = 0; i < n; i++)
             list.add(in.readUTF());
         return list;
+    }
+
+    public static int utfLength(String s) {
+        int bytes = 0;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c >= 0x0001 && c <= 0x007F) bytes += 1;
+            else if (c <= 0x07FF) bytes += 2;
+            else bytes += 3;
+        }
+        return bytes;
     }
 }

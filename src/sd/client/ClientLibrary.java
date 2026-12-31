@@ -23,8 +23,6 @@ import sd.common.Text;
 
 public class ClientLibrary implements AutoCloseable {
 
-    private static final int MAX_STRING_BYTES = 65535;
-
     private int nextTag = 1;
     private final Demultiplexer demux;
 
@@ -117,15 +115,9 @@ public class ClientLibrary implements AutoCloseable {
     }
 
     private static void checkLength(String s) throws IOException {
-        int bytes = 0;
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (c >= 0x0001 && c <= 0x007F) bytes += 1;
-            else if (c <= 0x07FF) bytes += 2;
-            else bytes += 3;
-        }
-        if (bytes > MAX_STRING_BYTES) {
-            throw new IOException("string too long: " + bytes + " bytes, maximum " + MAX_STRING_BYTES);
+        int bytes = StringList.utfLength(s);
+        if (bytes > StringList.MAX_BYTES) {
+            throw new IOException("string too long: " + bytes + " bytes, maximum " + StringList.MAX_BYTES);
         }
     }
 

@@ -1,5 +1,7 @@
 package sd.server;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.locks.ReentrantLock;
 
 import sd.common.Empty;
@@ -19,8 +21,9 @@ public class Agent {
     private int workers;
     private ClientWriter requester;
     private int requestTag;
+    private final List<AgentConnection> connections;
 
-    public Agent(int id, String type, String host, int port, int N) {
+    public Agent(int id, String type, String host, int port, int N, List<AgentConnection> connections) {
         this.id = id;
         this.type = type;
         this.host = host;
@@ -30,6 +33,7 @@ public class Agent {
         this.state = AgentState.ACTIVE;
         this.activeRPCs = 0;
         this.rpcLock = new ReentrantLock();
+        this.connections = new ArrayList<>(connections);
     }
 
     void rpcStarted() {
@@ -117,5 +121,17 @@ public class Agent {
 
     public String getType() {
         return this.type;
+    }
+
+    List<AgentConnection> getConnections() {
+        return new ArrayList<>(this.connections);
+    }
+
+    public String getHost() {
+        return this.host;
+    }
+
+    public int getPort() {
+        return this.port;
     }
 }

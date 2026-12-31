@@ -2,18 +2,22 @@ package sd.server;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 public class AgentRegistry {
     private final HashMap<String, ArrayList<Agent>> tipoAgentes;
     private final HashMap<Integer, Agent> agentes;
+    private final Set<String> addresses;
     private int count = 1;
     private final ReentrantReadWriteLock lock;
 
     public AgentRegistry () {
         this.tipoAgentes = new HashMap<>();
         this.agentes = new HashMap<>();
+        this.addresses = new HashSet<>();
         this.lock = new ReentrantReadWriteLock();
     }
 
@@ -35,11 +39,37 @@ public class AgentRegistry {
         }
     }
 
-    public int registAgent(String type, String host, int port, int N) {
+    private static String address(String host, int port) {
+        String h = host.trim().toLowerCase();
+        if (h.equals("localhost")) {
+            h = "127.0.0.1";
+        }
+        return h + ":" + port;
+    }
+
+    public boolean reserveAddress(String host, int port) {
+        lock.writeLock().lock();
+        try {
+            return addresses.add(address(host, port));
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
+    public void releaseAddress(String host, int port) {
+        lock.writeLock().lock();
+        try {
+            addresses.remove(address(host, port));
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
+    public int registAgent(String type, String host, int port, int N, List<AgentConnection> connections) {
         lock.writeLock().lock();
         try {
             int id = count++;
-            Agent agent = new Agent(id, type, host, port, N);
+            Agent agent = new Agent(id, type, host, port, N, connections);
 
             agentes.put(id, agent);
 
@@ -81,6 +111,7 @@ public class AgentRegistry {
             if (agent == null) {
                 return false;
             }
+            addresses.remove(address(agent.getHost(), agent.getPort()));
 
             ArrayList<Agent> list = tipoAgentes.get(agent.getType());
             if (list != null) {

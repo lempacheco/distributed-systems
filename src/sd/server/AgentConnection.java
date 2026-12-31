@@ -19,6 +19,11 @@ public class AgentConnection {
     private final DataOutputStream out;
     private final ReentrantLock lock = new ReentrantLock();
 
+    private final ReentrantLock timeLock = new ReentrantLock();
+    private boolean busy = false;
+    private boolean expired = false;
+    private int seconds = 0;
+
     public AgentConnection(String host, int port) throws IOException {
         this.host = host;
         this.port = port;
@@ -31,6 +36,7 @@ public class AgentConnection {
         int count = input.size();
         this.lock.lock();
         try {
+            begin();
 
             // writing to output N times. N=input's size
             out.writeInt(count);
@@ -47,9 +53,43 @@ public class AgentConnection {
                 result.add(in.readUTF());
             }
 
+            if (!end()) throw new IOException("agent took too long to reply");
             return result;
         } finally {
             this.lock.unlock();
+        }
+    }
+
+    private void begin() {
+        this.timeLock.lock();
+        try {
+            this.busy = true;
+            this.seconds = 0;
+        } finally {
+            this.timeLock.unlock();
+        }
+    }
+
+    private boolean end() {
+        this.timeLock.lock();
+        try {
+            this.busy = false;
+            return !this.expired;
+        } finally {
+            this.timeLock.unlock();
+        }
+    }
+
+    public void tick(int maxSeconds) {
+        this.timeLock.lock();
+        try {
+            if (!this.busy || this.expired) return;
+            if (++this.seconds > maxSeconds) {
+                this.expired = true;
+                close();
+            }
+        } finally {
+            this.timeLock.unlock();
         }
     }
 

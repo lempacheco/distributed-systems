@@ -103,6 +103,9 @@ public class ClientSession implements Runnable{
             // EOF or socket closed: the client left
         } finally {
             writer.close();
+            for (Task t : activeTasks.snapshot()) {
+                t.stageFailed("client disconnected");
+            }
         }
     }
 
@@ -146,7 +149,7 @@ public class ClientSession implements Runnable{
         Graph graph = data.graph();
 
         try {
-            validator.validate(graph); 
+            validator.validate(graph, data.input());
         } catch (IllegalArgumentException e) {
             sendError(f.tag, "invalid graph: " + e.getMessage());
             return;
@@ -186,6 +189,15 @@ public class ClientSession implements Runnable{
         if (port < 1 || port > 65535) {sendError(f.tag, "Invalid port"); return;}
         if (N < 1) {sendError(f.tag, "Invalid N"); return;}
 
+        if (!registry.reserveAddress(host, port)) {
+            sendError(f.tag, "agent at " + host + ":" + port + " is already registered");
+            return;
+        }
+
+        new Thread(() -> connectAgent(f.tag, type, host, port, N)).start();
+    }
+
+    private void connectAgent(int tag, String type, String host, int port, int N) {
         ArrayList<AgentConnection> conns = new ArrayList<>();
         try {
             for (int i = 0; i < N; i++) {
@@ -195,17 +207,18 @@ public class ClientSession implements Runnable{
             for (AgentConnection c : conns) {
                 c.close();
             }
-            sendError(f.tag, "Cannot connect to agent at " + host + ":" + port);
+            registry.releaseAddress(host, port);
+            sendError(tag, "Cannot connect to agent at " + host + ":" + port);
             return;
         }
 
         scheduler.addWorkers(type, N);
-        int id = registry.registAgent(type, host, port, N);
+        int id = registry.registAgent(type, host, port, N, conns);
         Agent agent = registry.getAgent(id);
         for (AgentConnection c : conns) {
             new Thread(new AgentWorker(agent, c, scheduler, registry)).start();
         }
-        writer.enqueue(new Frame(f.tag, MessageType.AGENTE_ADICIONADO, new AgentId(id)));
+        writer.enqueue(new Frame(tag, MessageType.AGENTE_ADICIONADO, new AgentId(id)));
     }
 
     private void handleRemoveAgent(Frame f) {

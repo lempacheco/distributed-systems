@@ -7,6 +7,8 @@ import sd.common.TaggedConnection;
 
 public class Server {
 
+    private static final int MAX_RPC_SECONDS = 120;
+
     public static void main(String[] args) throws IOException {
         if (args.length != 1 && args.length != 4 && args.length != 7) {
             System.err.println(
@@ -39,6 +41,7 @@ public class Server {
 
         try (ServerSocket ss = new ServerSocket(port)) {
             System.out.println("Listening server on port " + port);
+            new Thread(new AgentWatchdog(registry, MAX_RPC_SECONDS)).start();
 
             while (true) {
                 Socket socket = ss.accept();
