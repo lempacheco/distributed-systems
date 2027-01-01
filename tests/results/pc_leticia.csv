@@ -1,31 +1,43 @@
-machine,test,config,repetition,clients,tasks,median_ms,p95_ms,throughput_tasks_s
-pc_leticia,scalability,1,1,1,2000,0.704,0.993,1200.747
-pc_leticia,scalability,1,2,1,2000,0.658,0.888,1257.942
-pc_leticia,scalability,1,3,1,2000,0.686,0.895,1138.479
-pc_leticia,scalability,10,1,10,2000,1.001,1.661,4652.49
-pc_leticia,scalability,10,2,10,2000,0.914,1.344,4996.848
-pc_leticia,scalability,10,3,10,2000,0.885,1.504,5177.411
-pc_leticia,scalability,50,1,50,2000,7.195,41.402,4459.385
-pc_leticia,scalability,50,2,50,2000,5.823,8.534,5983.261
-pc_leticia,scalability,50,3,50,2000,6.041,8.754,6088.758
-pc_leticia,scalability,100,1,100,2000,11.941,27.123,6228.006
-pc_leticia,scalability,100,2,100,2000,14.394,43.776,4860.332
-pc_leticia,scalability,100,3,100,2000,14.263,82.945,4088.842
-pc_leticia,workload,chain,1,10,500,63.81,64.595,155.983
-pc_leticia,workload,chain,2,10,500,62.937,63.693,157.657
-pc_leticia,workload,chain,3,10,500,62.903,63.697,157.776
-pc_leticia,workload,wide,1,10,500,51.705,52.118,191.686
-pc_leticia,workload,wide,2,10,500,51.66,52.175,191.917
-pc_leticia,workload,wide,3,10,500,51.769,52.202,191.579
-pc_leticia,robustness,0,1,1,500,0.683,0.944,895.892
-pc_leticia,robustness,0,2,1,500,0.659,0.76,1330.664
-pc_leticia,robustness,0,3,1,500,0.687,0.86,1263.219
-pc_leticia,robustness,1,1,1,500,0.682,0.906,1250.75
-pc_leticia,robustness,1,2,1,500,0.705,1.012,1201.297
-pc_leticia,robustness,1,3,1,500,0.673,1.031,1041.229
-pc_leticia,robustness,5,1,1,500,0.662,0.93,1287.85
-pc_leticia,robustness,5,2,1,500,0.679,0.901,1262.23
-pc_leticia,robustness,5,3,1,500,0.642,0.84,1324.155
-pc_leticia,robustness,10,1,1,500,0.575,0.655,1713.84
-pc_leticia,robustness,10,2,1,500,0.58,0.728,1458.093
-pc_leticia,robustness,10,3,1,500,0.591,0.662,1675.042
+machine,os,cpu,cores,ram_gb,java,commit,test,config,operation,repetition,clients,agent_delay_ms,operations,throughput_per_s,median_ms,p95_ms
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,scalability,1,submit,1,1,0,28733,2873.3,0.334,0.421
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,scalability,5,submit,1,5,0,118878,11887.8,0.402,0.5
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,scalability,10,submit,1,10,0,187074,18707.4,0.5,0.691
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,scalability,25,submit,1,25,0,155369,15536.9,1.357,2.977
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,scalability,50,submit,1,50,0,211935,21193.5,2.298,2.714
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,scalability,100,submit,1,100,0,206062,20606.2,4.723,5.76
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,scalability,1,submit,2,1,0,25993,2599.3,0.369,0.492
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,scalability,5,submit,2,5,0,119648,11964.8,0.403,0.482
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,scalability,10,submit,2,10,0,170275,17027.5,0.496,0.958
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,scalability,25,submit,2,25,0,210520,21052.0,1.115,1.385
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,scalability,50,submit,2,50,0,213028,21302.8,2.287,2.705
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,scalability,100,submit,2,100,0,218090,21809.0,4.503,5.293
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,scalability,1,submit,3,1,0,28347,2834.7,0.335,0.447
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,scalability,5,submit,3,5,0,112535,11253.5,0.402,0.549
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,scalability,10,submit,3,10,0,194319,19431.9,0.493,0.631
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,scalability,25,submit,3,25,0,163344,16334.4,1.249,2.925
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,scalability,50,submit,3,50,0,192982,19298.2,2.461,3.377
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,scalability,100,submit,3,100,0,212912,21291.2,4.572,5.511
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,workload,chain,submit,1,4,5,1200,120.0,33.316,34.278
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,workload,wide,submit,1,4,5,2340,234.0,16.766,19.376
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,workload,mix,submit,1,4,5,1184,118.4,33.838,34.436
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,workload,mix,status,1,4,5,128,12.8,0.307,0.385
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,workload,chain,submit,2,4,5,1204,120.4,33.256,33.983
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,workload,wide,submit,2,4,5,2352,235.2,16.997,17.358
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,workload,mix,submit,2,4,5,1176,117.6,34.03,34.608
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,workload,mix,status,2,4,5,132,13.2,0.301,0.413
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,workload,chain,submit,3,4,5,1180,118.0,34.04,34.68
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,workload,wide,submit,3,4,5,2364,236.4,16.914,17.267
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,workload,mix,submit,3,4,5,1176,117.6,34.071,34.647
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,workload,mix,status,3,4,5,132,13.2,0.22,0.323
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,robustness,0,submit,1,1,5,576,57.6,17.394,17.786
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,robustness,1,submit,1,1,5,581,58.1,17.291,17.82
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,robustness,5,submit,1,1,5,586,58.6,16.97,17.602
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,robustness,10,submit,1,1,5,584,58.4,17.055,17.601
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,robustness,0,submit,2,1,5,582,58.2,17.086,17.708
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,robustness,1,submit,2,1,5,584,58.4,17.054,17.679
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,robustness,5,submit,2,1,5,585,58.5,17.024,17.654
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,robustness,10,submit,2,1,5,584,58.4,17.057,17.664
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,robustness,0,submit,3,1,5,584,58.4,17.07,17.736
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,robustness,1,submit,3,1,5,581,58.1,17.176,17.712
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,robustness,5,submit,3,1,5,580,58.0,17.238,17.701
+pc_leticia,Linux,AMD Ryzen 7 5700U with Radeon Graphics,16,7,25.0.5.1,3a449af,robustness,10,submit,3,1,5,583,58.3,17.139,17.691

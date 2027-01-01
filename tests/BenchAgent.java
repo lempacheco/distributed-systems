@@ -2,7 +2,6 @@ import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
-import java.io.EOFException;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -10,40 +9,35 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Same protocol and output as agent.jar ("x" becomes "x->TYPE"), but each stage takes 10 ms.
- * Like agent.jar, it serves at most N connections at a time, one RPC at a time on each.
+ * Agent for the benchmarks: same protocol and output as agent.jar ("x" becomes "x->TYPE"), with a
+ * chosen delay per stage. Each reply is sent with a single flush.
  */
-public class SlowAgent {
-    private static final int STAGE_MILLIS = 10;
-
+public class BenchAgent {
     public static void main(String[] args) throws IOException {
-        if (args.length != 3) {
-            System.err.println("Usage: java SlowAgent <type> <port> <N>");
+        if (args.length != 4) {
+            System.err.println("Usage: java BenchAgent <type> <port> <N> <delay ms>");
             System.exit(1);
         }
         String type = args[0];
         ServerSocket server = new ServerSocket(Integer.parseInt(args[1]));
         int n = Integer.parseInt(args[2]);
-
+        int delay = Integer.parseInt(args[3]);
         for (int i = 0; i < n; i++) {
-            new Thread(() -> acceptLoop(server, type)).start();
+            new Thread(() -> acceptLoop(server, type, delay)).start();
         }
-        System.out.println("Slow agent " + type + " on port " + args[1] + " (N=" + n + ")");
     }
 
-    private static void acceptLoop(ServerSocket server, String type) {
+    private static void acceptLoop(ServerSocket server, String type, int delay) {
         while (true) {
             try (Socket socket = server.accept()) {
-                serve(socket, type);
-            } catch (EOFException e) {
-                // the server closed the connection: accept the next one
+                serve(socket, type, delay);
             } catch (IOException | InterruptedException e) {
-                System.err.println("connection failed: " + e.getMessage());
+                // connection closed by the server: accept the next one
             }
         }
     }
 
-    private static void serve(Socket socket, String type) throws IOException, InterruptedException {
+    private static void serve(Socket socket, String type, int delay) throws IOException, InterruptedException {
         DataInputStream in = new DataInputStream(new BufferedInputStream(socket.getInputStream()));
         DataOutputStream out = new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()));
         while (true) {
@@ -52,9 +46,9 @@ public class SlowAgent {
             for (int i = 0; i < count; i++) {
                 strings.add(in.readUTF());
             }
-
-            Thread.sleep(STAGE_MILLIS);
-
+            if (delay > 0) {
+                Thread.sleep(delay);
+            }
             out.writeInt(count);
             for (String s : strings) {
                 out.writeUTF(s + "->" + type);
