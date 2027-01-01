@@ -25,15 +25,19 @@ public class AgentWorker implements Runnable{
                     return;
                 }
                 try {
-                    j.updateStage();
-                    List<String> output;
-                    try {
-                        output = this.connection.call(j.getInput());
-                    } catch (IOException e) {
-                        j.error("Call unsuccessful");
-                        return;
+                    if (j.isCancelled()) {
+                        continue;
                     }
+                    
+                    j.updateStage();
+                    List<String> output = this.connection.call(j.getInput());
                     j.success(output);
+                } catch (IOException e) {
+                    j.error("Call unsuccessful");
+                    return;
+                } catch (Throwable e) {
+                    j.error("Unexpected failure while executing the stage");
+                    return;
                 } finally {
                     this.agent.rpcFinished();
                 }
