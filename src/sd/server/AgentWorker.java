@@ -1,7 +1,7 @@
 package sd.server;
 
 import java.io.IOException;
-import java.util.List;
+import sd.common.NodeProtocol;
 
 public class AgentWorker implements Runnable{
     private final Agent agent;
@@ -29,8 +29,12 @@ public class AgentWorker implements Runnable{
                         continue;
                     }
                     
+                    NodeProtocol.Input input = j.getInput();
+                    if (input.isRefs() && this.agent.getNodeId() != j.getPreferredNodeId()) {
+                        input = NodeProtocol.Input.inline(j.materializeInput());
+                    }
                     j.updateStage();
-                    List<String> output = this.connection.call(j.getInput());
+                    StageResult output = this.connection.call(j.getTaskId(), j.getStageId(), input);
                     j.success(output);
                 } catch (IOException e) {
                     j.error("Call unsuccessful");

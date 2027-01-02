@@ -58,6 +58,20 @@ Os outros utilizadores registam-se no menu inicial e podem submeter depois de o 
 
 Para terminar: `0` no cliente e `Ctrl+C` no servidor e no agente.
 
+### LocalNode
+
+O modo normal (opção `2` no cliente) liga o coordenador diretamente aos agentes. Para usar o plano de dados local:
+
+1. Arrancar um `LocalNode` na mesma máquina dos agentes (um por máquina):
+
+```bash
+java -cp out sd.node.LocalNode 9700
+```
+
+2. Como administrador, escolher a opção `7` no cliente e registar o agente indicando o host/porto do `LocalNode` e o host/porto reais do agente (ex.: node `localhost:9700`, agente `localhost:9001`, `N=2`).
+
+Nesse modo, o coordenador envia `RUN`/`FETCH`/`DROP` ao `LocalNode` e guarda apenas referências (`taskId:stageId`) aos outputs intermédios. Se duas etapas consecutivas calharem no mesmo nó, o output é passado localmente como referência; caso contrário há fallback para strings enviadas pelo coordenador.
+
 ### Problemas comuns
 
 | Mensagem | Causa e solução |

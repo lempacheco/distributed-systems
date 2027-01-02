@@ -3,6 +3,7 @@ package sd.server;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.locks.Condition;
@@ -96,7 +97,19 @@ public class Scheduler {
                 return null;
             }
 
-            Job job = arrayDeque.poll();
+            Job job = null;
+            int preferred = agent.getNodeId();
+            for (Iterator<Job> it = arrayDeque.iterator(); it.hasNext();) {
+                Job candidate = it.next();
+                if (candidate.getPreferredNodeId() == preferred) {
+                    job = candidate;
+                    it.remove();
+                    break;
+                }
+            }
+            if (job == null) {
+                job = arrayDeque.poll();
+            }
             agent.rpcStarted();
             return job;
         } finally {

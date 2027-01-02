@@ -65,11 +65,11 @@ public class AgentRegistry {
         }
     }
 
-    public int registAgent(String type, String host, int port, int N, List<AgentConnection> connections) {
+    public int registAgent(String type, String host, int port, int N, int nodeId, List<AgentConnection> connections) {
         lock.writeLock().lock();
         try {
             int id = count++;
-            Agent agent = new Agent(id, type, host, port, N, connections);
+            Agent agent = new Agent(id, type, host, port, N, nodeId, connections);
 
             agentes.put(id, agent);
 

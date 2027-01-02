@@ -29,6 +29,7 @@ public class Server {
         }
 
         AgentRegistry registry = new AgentRegistry();
+        NodeRegistry nodeRegistry = new NodeRegistry();
         Scheduler scheduler = new Scheduler();
         TokenManager tokenManager = new TokenManager(T, LC, LI, scheduler);
 
@@ -49,7 +50,7 @@ public class Server {
                     TaggedConnection conn = new TaggedConnection(socket); // framed connection
                     ClientWriter writer = new ClientWriter(conn);
                     ClientSession session = new ClientSession(
-                            conn, writer, registry, scheduler, tokenManager, accounts, validator);
+                            conn, writer, registry, scheduler, tokenManager, accounts, validator, nodeRegistry);
 
                     new Thread(writer).start();
                     new Thread(session).start();

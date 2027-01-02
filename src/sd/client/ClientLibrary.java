@@ -68,10 +68,17 @@ public class ClientLibrary implements AutoCloseable {
     }
 
     public int addAgent(String type, String agentHost, int agentPort, int n) throws IOException {
+        return addAgent(type, agentHost, agentPort, n, "", 0);
+    }
+
+    public int addAgent(String type, String agentHost, int agentPort, int n, String nodeHost, int nodePort) throws IOException {
         checkLength(type);
         checkLength(agentHost);
+        checkLength(nodeHost == null ? "" : nodeHost);
 
-        Frame reply = request(MessageType.ADD_AGENTE, new NewAgent(type, agentHost, agentPort, n), MessageType.AGENTE_ADICIONADO);
+        Frame reply = request(MessageType.ADD_AGENTE,
+                new NewAgent(type, agentHost, agentPort, n, nodeHost, nodePort),
+                MessageType.AGENTE_ADICIONADO);
         return ((AgentId) reply.message).id();
     }
 

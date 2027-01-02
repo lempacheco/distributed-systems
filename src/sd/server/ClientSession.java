@@ -28,6 +28,7 @@ public class ClientSession implements Runnable{
     private final TokenManager tokenManager;
     private final Accounts accounts;
     private final GraphValidator validator;
+    private final NodeRegistry nodeRegistry;
     private final ActiveTasks activeTasks = new ActiveTasks();
 
 
@@ -35,7 +36,7 @@ public class ClientSession implements Runnable{
     private String username;
     private String institution;
 
-    public ClientSession(TaggedConnection conn, ClientWriter writer, AgentRegistry registry, Scheduler scheduler, TokenManager tokenManager, Accounts accounts, GraphValidator validator) {
+    public ClientSession(TaggedConnection conn, ClientWriter writer, AgentRegistry registry, Scheduler scheduler, TokenManager tokenManager, Accounts accounts, GraphValidator validator, NodeRegistry nodeRegistry) {
         this.conn = conn;
         this.writer = writer;
         this.registry = registry;
@@ -43,6 +44,7 @@ public class ClientSession implements Runnable{
         this.tokenManager = tokenManager;
         this.accounts = accounts;
         this.validator = validator;
+        this.nodeRegistry = nodeRegistry;
     }
 
     @Override
@@ -168,7 +170,7 @@ public class ClientSession implements Runnable{
 
         Stage entry = stages.get(graph.getEntries().get(0));
         Stage exit = stages.get(graph.getExits().get(0));
-        Task task = new Task(f.tag, writer, exit, username, institution, tokenManager, stages.size(), activeTasks);
+        Task task = new Task(f.tag, writer, exit, username, institution, tokenManager, stages.size(), activeTasks, nodeRegistry);
         // before start(): the task may finish right away
         if (!activeTasks.add(f.tag, task)) {
             sendError(f.tag, "too many tasks in progress");
@@ -183,37 +185,58 @@ public class ClientSession implements Runnable{
         String host = data.host();
         int port = data.port();
         int N = data.n();
+        String nodeHost = data.nodeHost();
+        int nodePort = data.nodePort();
 
         if (type.isBlank()) {sendError(f.tag, "Invalid type"); return;}
         if (host.isBlank()) {sendError(f.tag, "Invalid host"); return;}
         if (port < 1 || port > 65535) {sendError(f.tag, "Invalid port"); return;}
         if (N < 1) {sendError(f.tag, "Invalid N"); return;}
+        if (data.viaNode()) {
+            if (nodeHost.isBlank()) {sendError(f.tag, "Invalid node host"); return;}
+            if (nodePort < 1 || nodePort > 65535) {sendError(f.tag, "Invalid node port"); return;}
+        }
 
         if (!registry.reserveAddress(host, port)) {
             sendError(f.tag, "agent at " + host + ":" + port + " is already registered");
             return;
         }
 
-        new Thread(() -> connectAgent(f.tag, type, host, port, N)).start();
+        new Thread(() -> connectAgent(f.tag, type, host, port, N, nodeHost, nodePort)).start();
     }
 
-    private void connectAgent(int tag, String type, String host, int port, int N) {
+    private void connectAgent(int tag, String type, String host, int port, int N,
+                              String nodeHost, int nodePort) {
         ArrayList<AgentConnection> conns = new ArrayList<>();
+        NodeRegistry.Node node = null;
+        int nodeId = -1;
         try {
-            for (int i = 0; i < N; i++) {
-                conns.add(new AgentConnection(host, port));
+            if (!nodeHost.isBlank() || nodePort != 0) {
+                node = nodeRegistry.getOrCreate(nodeHost, nodePort);
+                nodeId = node.getId();
+                for (int i = 0; i < N; i++) {
+                    conns.add(new AgentConnection(node, host, port));
+                }
+            } else {
+                for (int i = 0; i < N; i++) {
+                    conns.add(new AgentConnection(host, port));
+                }
             }
         } catch (IOException e) {
             for (AgentConnection c : conns) {
                 c.close();
             }
             registry.releaseAddress(host, port);
-            sendError(tag, "Cannot connect to agent at " + host + ":" + port);
+            if (node != null) {
+                sendError(tag, "Cannot connect to local node at " + nodeHost + ":" + nodePort);
+            } else {
+                sendError(tag, "Cannot connect to agent at " + host + ":" + port);
+            }
             return;
         }
 
         scheduler.addWorkers(type, N);
-        int id = registry.registAgent(type, host, port, N, conns);
+        int id = registry.registAgent(type, host, port, N, nodeId, conns);
         Agent agent = registry.getAgent(id);
         for (AgentConnection c : conns) {
             new Thread(new AgentWorker(agent, c, scheduler, registry)).start();

@@ -9,8 +9,11 @@ import java.net.Socket;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.locks.ReentrantLock;
+import sd.common.NodeProtocol;
 
 public class AgentConnection {
+    private final boolean viaNode;
+    private final int nodeId;
     private final String host;
     private final int port;
 
@@ -25,6 +28,8 @@ public class AgentConnection {
     private int seconds = 0;
 
     public AgentConnection(String host, int port) throws IOException {
+        this.viaNode = false;
+        this.nodeId = -1;
         this.host = host;
         this.port = port;
         this.socket = new Socket(host, port);
@@ -32,29 +37,49 @@ public class AgentConnection {
         this.out = new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()));
     }
 
-    public List<String> call(List<String> input) throws IOException {
-        int count = input.size();
+	    public AgentConnection(NodeRegistry.Node node, String host, int port) throws IOException {
+        this.viaNode = true;
+        this.nodeId = node.getId();
+        this.host = host;
+        this.port = port;
+        this.socket = new Socket(node.getHost(), node.getPort());
+        this.in = new DataInputStream(new BufferedInputStream(socket.getInputStream()));
+        this.out = new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()));
+    }
+
+    public StageResult call(long taskId, int stageId, NodeProtocol.Input input) throws IOException {
+        if (!viaNode && input.isRefs()) {
+            throw new IOException("direct agent connection requires inline input");
+        }
+
         this.lock.lock();
         try {
             begin();
 
-            // writing to output N times. N=input's size
-            out.writeInt(count);
-            for (int i=0; i<count; i++) {
-                out.writeUTF(input.get(i));
+            if (viaNode) {
+                out.writeInt(NodeProtocol.RUN);
+                new NodeProtocol.Run(agentHost, agentPort, taskId, stageId, input).serialize(out);
+                out.flush();
+                NodeProtocol.checkOk(in);
+                if (!end()) throw new IOException("local node took too long to reply");
+                return StageResult.ref(nodeId, taskId, stageId);
+            }
+
+            List<String> strings = input.strings();
+            out.writeInt(strings.size());
+            for (String s : strings) {
+                out.writeUTF(s);
             }
             out.flush();
 
-            // reading reply
             int n = in.readInt();
             List<String> result = new ArrayList<>();
-
-            for (int i=0; i<n; i++) {
+            for (int i = 0; i < n; i++) {
                 result.add(in.readUTF());
             }
 
             if (!end()) throw new IOException("agent took too long to reply");
-            return result;
+            return StageResult.inline(result);
         } finally {
             this.lock.unlock();
         }
@@ -98,5 +123,4 @@ public class AgentConnection {
             socket.close();
         } catch (IOException ignored) {}
     }
-
 }

@@ -22,8 +22,9 @@ public class Agent {
     private ClientWriter requester;
     private int requestTag;
     private final List<AgentConnection> connections;
+    private final int nodeId;
 
-    public Agent(int id, String type, String host, int port, int N, List<AgentConnection> connections) {
+    public Agent(int id, String type, String host, int port, int N, int nodeId, List<AgentConnection> connections) {
         this.id = id;
         this.type = type;
         this.host = host;
@@ -33,6 +34,7 @@ public class Agent {
         this.state = AgentState.ACTIVE;
         this.activeRPCs = 0;
         this.rpcLock = new ReentrantLock();
+        this.nodeId = nodeId;
         this.connections = new ArrayList<>(connections);
     }
 
@@ -133,5 +135,9 @@ public class Agent {
 
     public int getPort() {
         return this.port;
+    }
+
+    public int getNodeId() {
+        return this.nodeId;
     }
 }

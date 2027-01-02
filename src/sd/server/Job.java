@@ -1,16 +1,19 @@
 package sd.server;
 
-import java.util.ArrayList;
+import java.io.IOException;
 import java.util.List;
+import sd.common.NodeProtocol;
 
 public class Job {
     private final Stage stage;
-    private final List<String> input;
+    private final NodeProtocol.Input input;
+    private final int preferredNodeId;
     private final Task task;
 
-    public Job(Stage stage, List<String> input, Task task) {
+    public Job(Stage stage, NodeProtocol.Input input, int preferredNodeId, Task task) {
         this.stage = stage;
         this.input = input;
+        this.preferredNodeId = preferredNodeId;
         this.task = task;
     }
 
@@ -18,11 +21,30 @@ public class Job {
         return this.stage.getType();
     }
 
-    public List<String> getInput() {
-        return new ArrayList<>(this.input);
+    public int getStageId() {
+        return this.stage.getId();
     }
 
-    public void success(List<String> output) {
+    public long getTaskId() {
+        return this.task.getGlobalId();
+    }
+
+    public NodeProtocol.Input getInput() {
+        return this.input;
+    }
+
+    public int getPreferredNodeId() {
+        return this.preferredNodeId;
+    }
+
+    public List<String> materializeInput() throws IOException {
+        if (!this.input.isRefs()) {
+            return this.input.strings();
+        }
+        return this.task.fetchRefs(this.preferredNodeId, this.input.refs());
+    }
+
+    public void success(StageResult output) {
         this.task.stageFinished(this.stage, output);
     }
 

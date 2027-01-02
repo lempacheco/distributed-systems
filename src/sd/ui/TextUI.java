@@ -64,6 +64,7 @@ public class TextUI {
             System.out.println("4) Nova janela de tokens (admin)");
             System.out.println("5) Consultar o meu estado");
             System.out.println("6) Estado do sistema (admin)");
+            System.out.println("7) Adicionar agente via node local (admin)");
             System.out.println("0) Sair");
             System.out.print("> ");
         } finally {
@@ -117,6 +118,8 @@ public class TextUI {
                     handleStatus(client);
                 } else if (option.trim().equals("6")) {
                     handleSystemStatus(client);
+                } else if (option.trim().equals("7")) {
+                    handleAddAgentViaNode(stdin, client);
                 } else {
                     println("Opcao invalida.");
                 }
@@ -350,6 +353,46 @@ public class TextUI {
         try {
             int id = client.addAgent(type.trim(), agentHost.trim(), agentPort, n);
             println("Agente registado com id " + id + ".");
+        } catch (IOException e) {
+            println("Erro: " + e.getMessage());
+        }
+    }
+
+    private static void handleAddAgentViaNode(BufferedReader stdin, ClientLibrary client) throws IOException {
+        print("Host do nó: ");
+        String nodeHost = stdin.readLine();
+        print("Porto do nó: ");
+        String nodePortText = stdin.readLine();
+        print("Tipo: ");
+        String type = stdin.readLine();
+        print("Host do agente: ");
+        String agentHost = stdin.readLine();
+        print("Porto do agente: ");
+        String portText = stdin.readLine();
+        print("N (max. concorrentes): ");
+        String nText = stdin.readLine();
+
+        if (nodeHost == null || nodePortText == null || type == null
+                || agentHost == null || portText == null || nText == null) {
+            return;
+        }
+
+        int nodePort;
+        int agentPort;
+        int n;
+        try {
+            nodePort = Integer.parseInt(nodePortText.trim());
+            agentPort = Integer.parseInt(portText.trim());
+            n = Integer.parseInt(nText.trim());
+        } catch (NumberFormatException e) {
+            println("Erro: portos e N tem de ser numeros.");
+            return;
+        }
+
+        try {
+            int id = client.addAgent(type.trim(), agentHost.trim(), agentPort, n,
+                    nodeHost.trim(), nodePort);
+            println("Agente registado com id " + id + " via node local.");
         } catch (IOException e) {
             println("Erro: " + e.getMessage());
         }
