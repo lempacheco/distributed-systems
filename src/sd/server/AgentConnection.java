@@ -37,7 +37,7 @@ public class AgentConnection {
         this.out = new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()));
     }
 
-	    public AgentConnection(NodeRegistry.Node node, String host, int port) throws IOException {
+    public AgentConnection(NodeRegistry.Node node, String host, int port) throws IOException {
         this.viaNode = true;
         this.nodeId = node.getId();
         this.host = host;
@@ -58,7 +58,7 @@ public class AgentConnection {
 
             if (viaNode) {
                 out.writeInt(NodeProtocol.RUN);
-                new NodeProtocol.Run(agentHost, agentPort, taskId, stageId, input).serialize(out);
+                new NodeProtocol.Run(this.host, this.port, taskId, stageId, input).serialize(out);
                 out.flush();
                 NodeProtocol.checkOk(in);
                 if (!end()) throw new IOException("local node took too long to reply");
